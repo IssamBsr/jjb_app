@@ -13,3 +13,7 @@ xcuserdata/
 unreal-pipeline/exports_usd/
 *.uasset
 *.umap
+
+# Python bytecode
+__pycache__/
+*.pyc
