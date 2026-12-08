@@ -1,0 +1,15 @@
+# macOS & Xcode
+.DS_Store
+*.xcodeproj/
+*.xcworkspace/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.moved-aside
+.swiftpm/
+.build/
+
+# Large exported 3D / UE5 binaries (keep source scripts & JSON datasets tracked)
+unreal-pipeline/exports_usd/
+*.uasset
+*.umap

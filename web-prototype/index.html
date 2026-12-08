@@ -1,0 +1,3588 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TATAMI — Studio JJB 3D · Apple Spatial Prototype</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --glass-bg: rgba(18, 22, 31, 0.66);
+      --glass-bg-strong: rgba(13, 16, 23, 0.84);
+      --glass-border: rgba(255, 255, 255, 0.13);
+      --glass-highlight: rgba(255, 255, 255, 0.24);
+      --studio-bg: #07090e;
+      --accent-ice: #3eb2ff;
+      --accent-teal: #2ddcd2;
+      --accent-amber: #ff9438;
+      --accent-coral: #ff545c;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--studio-bg);
+      color: #f4f7fb;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    .liquid-glass {
+      background: linear-gradient(155deg, rgba(255,255,255,0.085) 0%, rgba(16,20,29,0.74) 48%, rgba(11,14,21,0.82) 100%);
+      backdrop-filter: blur(26px) saturate(165%);
+      -webkit-backdrop-filter: blur(26px) saturate(165%);
+      border: 1px solid var(--glass-border);
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,0.18),
+        0 18px 42px rgba(0,0,0,0.44);
+    }
+
+    .liquid-pill {
+      background: rgba(255, 255, 255, 0.075);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .liquid-pill:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+
+    .liquid-pill.active {
+      background: #f2f5fa;
+      color: #090c12;
+      border-color: #ffffff;
+      box-shadow: 0 6px 18px rgba(255,255,255,0.16);
+    }
+
+    .liquid-pill.active-accent {
+      background: var(--accent-ice);
+      color: #050a12;
+      border-color: rgba(255,255,255,0.55);
+      box-shadow: 0 6px 20px rgba(62, 178, 255, 0.34);
+    }
+
+    /* Custom sleek range slider (Apple VisionOS style) */
+    input[type="range"].spatial-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.14);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].spatial-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.45), 0 0 0 3px rgba(62, 178, 255, 0.35);
+      cursor: grab;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].spatial-slider::-webkit-slider-thumb:active {
+      transform: scale(1.16);
+      cursor: grabbing;
+    }
+
+    /* Thin translucent scrollbar */
+    .thin-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+    .thin-scroll::-webkit-scrollbar-track { background: transparent; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.16); border-radius: 999px; }
+
+    /* IBJJF Belt Miniature */
+    .belt-mini {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      width: 24px;
+      height: 10px;
+      border-radius: 3px;
+      padding-right: 3px;
+      border: 0.75px solid rgba(255,255,255,0.24);
+      flex-shrink: 0;
+    }
+    .belt-mini-bar {
+      width: 6px;
+      height: 100%;
+    }
+
+    #glCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+    #glCanvas:active { cursor: grabbing; }
+
+    .drawer-transition {
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="relative w-screen h-screen overflow-hidden bg-[#07090e]">
+    <!-- Full-bleed WebGL2 3D Viewport -->
+    <canvas id="glCanvas"></canvas>
+
+    <!-- Subtle radial vignette for Apple keynote studio depth -->
+    <div class="pointer-events-none absolute inset-0" style="background: radial-gradient(circle at 50% 42%, transparent 48%, rgba(4,6,11,0.58) 100%);"></div>
+
+    <!-- TOP FLOATING APPLE LIQUID GLASS BAR -->
+    <header class="pointer-events-none absolute top-3 left-3 right-3 z-30 flex items-center justify-between gap-2">
+      <div class="pointer-events-auto flex items-center gap-2 min-w-0">
+        <button id="toggleCatalogBtn" title="Programme JJB" class="liquid-glass h-10 px-3.5 rounded-full flex items-center gap-2 text-xs font-semibold text-white hover:bg-white/10 transition">
+          <svg class="w-4 h-4 text-[#3eb2ff]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+          <span class="hidden sm:inline tracking-wide">TATAMI</span>
+          <span class="text-[11px] font-mono text-white/50 hidden md:inline">3D</span>
+        </button>
+
+        <div class="liquid-glass h-10 px-3.5 rounded-full flex items-center gap-2.5 min-w-0 max-w-[54vw] sm:max-w-md">
+          <span id="headerBeltBadge" class="belt-mini"></span>
+          <div class="min-w-0">
+            <div id="headerTechName" class="text-xs sm:text-sm font-semibold text-white truncate">Fuite de Hanches</div>
+          </div>
+          <span id="headerDifficulty" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full bg-white/10 text-[11px] font-mono text-white/80 shrink-0">1/10</span>
+        </div>
+      </div>
+
+      <div class="pointer-events-auto flex items-center gap-2 shrink-0">
+        <!-- Telemetry badge -->
+        <div id="cameraTelemetry" class="hidden lg:flex liquid-glass h-10 px-3.5 rounded-full items-center gap-2 text-[11px] font-mono text-white/70">
+          <span class="w-1.5 h-1.5 rounded-full bg-[#2ddcd2]"></span>
+          <span id="telemetryText">AZ 36° · EL 24°</span><span class="text-white/25">|</span><span class="text-[#2ddcd2]">Anti-Collision 3D</span>
+        </div>
+
+        <!-- Gi / No-Gi Live 3D Outfit Switch -->
+        <div class="liquid-glass h-10 p-1 rounded-full flex items-center gap-1">
+          <button id="outfitGiBtn" class="px-3 h-8 rounded-full text-xs font-semibold transition">Gi</button>
+          <button id="outfitNoGiBtn" class="px-3 h-8 rounded-full text-xs font-semibold transition">No-Gi</button>
+        </div>
+
+        <!-- Coaching / Biomechanics Inspector Toggle -->
+        <button id="toggleCoachBtn" class="liquid-glass h-10 px-3.5 rounded-full flex items-center gap-1.5 text-xs font-semibold text-white hover:bg-white/10 transition">
+          <svg class="w-4 h-4 text-[#3eb2ff]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+          <span class="hidden sm:inline">Analyse</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- LEFT COLLAPSIBLE CATALOG DRAWER (Blanche -> Noire, Gi & No-Gi) -->
+    <aside id="catalogDrawer" class="drawer-transition liquid-glass absolute top-16 bottom-3 left-3 z-30 w-[305px] max-w-[86vw] rounded-[24px] flex flex-col overflow-hidden">
+      <div class="p-4 border-b border-white/10 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="text-[11px] font-mono tracking-widest text-[#3eb2ff]">CURRICULUM JJB 3D</div>
+            <div class="text-sm font-semibold text-white">Blanche → Noire</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <div class="text-right">
+              <div id="masteryPct" class="text-xs font-bold text-white">0%</div>
+              <div class="text-[10px] text-white/50">Maîtrise</div>
+            </div>
+            <button id="closeCatalogBtn" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/80 text-xs">✕</button>
+          </div>
+        </div>
+
+        <!-- Search input -->
+        <div class="relative">
+          <svg class="w-3.5 h-3.5 text-white/45 absolute left-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          <input id="searchInput" type="text" placeholder="Armbar, Berimbolo, Heel Hook..." class="w-full h-9 pl-8 pr-3 rounded-xl bg-white/[0.07] border border-white/10 text-xs text-white placeholder-white/40 focus:outline-none focus:border-[#3eb2ff]" />
+        </div>
+
+        <!-- Discipline filter -->
+        <div class="grid grid-cols-3 gap-1 p-1 rounded-full bg-white/[0.06] border border-white/10 text-[11px] font-semibold">
+          <button data-disc="all" class="disc-filter py-1.5 rounded-full transition">Tous</button>
+          <button data-disc="gi" class="disc-filter py-1.5 rounded-full transition">Gi</button>
+          <button data-disc="noGi" class="disc-filter py-1.5 rounded-full transition">No-Gi</button>
+        </div>
+
+        <!-- Belt filter strip -->
+        <div id="beltFilterRow" class="flex items-center gap-1.5 overflow-x-auto thin-scroll pb-0.5"></div>
+      </div>
+
+      <!-- Technique List -->
+      <div id="techniqueList" class="flex-1 overflow-y-auto thin-scroll p-2.5 space-y-1.5"></div>
+    </aside>
+
+    <!-- RIGHT FLOATING TACTICAL CAMERA PRESET RAIL -->
+    <div id="cameraRail" class="liquid-glass absolute right-3 top-1/2 -translate-y-1/2 z-20 p-1.5 rounded-[24px] flex flex-col gap-1.5"></div>
+
+    <!-- RIGHT EXPANDABLE COACHING & BIOMECHANICS SHEET -->
+    <aside id="coachDrawer" class="drawer-transition translate-x-[120%] opacity-0 liquid-glass absolute top-16 bottom-3 right-3 z-30 w-[330px] max-w-[90vw] rounded-[24px] flex flex-col overflow-hidden">
+      <div class="p-4 border-b border-white/10 flex items-center justify-between">
+        <div>
+          <div class="text-[11px] font-mono tracking-widest text-[#2ddcd2]">ANALYSE BIOMÉCANIQUE</div>
+          <div id="coachTitle" class="text-sm font-semibold text-white truncate max-w-[230px]">Technique</div>
+        </div>
+        <button id="closeCoachBtn" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/80 text-xs">✕</button>
+      </div>
+      <div id="coachBody" class="flex-1 overflow-y-auto thin-scroll p-4 space-y-4 text-xs"></div>
+      <div class="p-3 border-t border-white/10">
+        <button id="masteryToggleBtn" class="w-full py-2.5 rounded-2xl text-xs font-semibold transition flex items-center justify-center gap-2"></button>
+      </div>
+    </aside>
+
+    <!-- BOTTOM FLOATING LIQUID GLASS PLAYBACK & PHASE DOCK -->
+    <footer class="pointer-events-none absolute bottom-3 left-3 right-3 z-20 flex flex-col items-center gap-2">
+      <!-- Active Phase Coaching Pill + Fighter Legend -->
+      <div id="phaseBanner" class="pointer-events-auto liquid-glass max-w-2xl w-full px-4 py-2.5 rounded-2xl flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 mb-0.5">
+            <span id="phaseStepTag" class="text-[11px] font-mono font-semibold text-[#3eb2ff]">ÉTAPE 1/4</span>
+            <span class="text-white/30">·</span>
+            <span id="phaseTitleText" class="text-xs font-semibold text-white truncate">Placement</span>
+          </div>
+          <p id="phaseInstructionText" class="text-xs text-white/80 leading-relaxed line-clamp-2"></p>
+          <p id="phaseBiomechCue" class="text-[11px] text-[#ff9438] mt-1 font-medium hidden sm:block"></p>
+        </div>
+        <div class="hidden md:flex flex-col items-end gap-1 shrink-0 text-[11px] text-white/65">
+          <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#eef2f8] border border-white/40"></span>Tori (Attaquant)</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#1e3d78] border border-white/30"></span>Uke (Partenaire)</span>
+        </div>
+      </div>
+
+      <!-- Main Timeline & Tactical Tools Bar -->
+      <div class="pointer-events-auto liquid-glass max-w-2xl w-full px-3.5 py-3 rounded-[24px] space-y-2.5">
+        <!-- 4 Phase Step Pills -->
+        <div id="phasePills" class="grid grid-cols-4 gap-1.5"></div>
+
+        <!-- Scrubber Slider -->
+        <div class="flex items-center gap-3 px-0.5">
+          <input id="timelineSlider" type="range" min="0" max="1000" value="0" class="spatial-slider" />
+          <span id="progressReadout" class="text-[11px] font-mono text-white/60 w-9 text-right shrink-0">0%</span>
+        </div>
+
+        <!-- Transport + 3D Clarity Toggles -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <button id="playPauseBtn" class="h-9 px-4 rounded-full bg-[#f2f5fa] text-[#090c12] font-semibold text-xs flex items-center gap-1.5 hover:bg-white transition">
+              <span id="playIcon">❚❚</span>
+              <span id="playLabel" class="hidden sm:inline">Pause</span>
+            </button>
+            <button id="speedBtn" class="liquid-pill h-9 px-3 rounded-full text-xs font-mono font-semibold text-white">0.75x</button>
+            <button id="loopPhaseBtn" title="Boucler l'étape active" class="liquid-pill h-9 px-2.5 rounded-full text-xs font-medium text-white/85 flex items-center gap-1">
+              <span>↺</span><span class="hidden sm:inline">Étape</span>
+            </button>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <button id="mirrorBtn" title="Miroir Gauche / Droite" class="liquid-pill h-9 px-2.5 rounded-full text-xs font-medium text-white/85">⇄ Miroir</button>
+            <button id="biomechBtn" title="Grips & Vecteurs de Force 3D" class="liquid-pill h-9 px-2.5 rounded-full text-xs font-medium text-white/85">◎ Grips 3D</button>
+            <button id="xrayBtn" title="Transparence partenaire (voir les saisies cachées)" class="liquid-pill h-9 px-2.5 rounded-full text-xs font-medium text-white/85">◈ X-Ray</button>
+            <button id="autoOrbitBtn" title="Rotation 360° automatique" class="liquid-pill h-9 px-2.5 rounded-full text-xs font-medium text-white/85">⟳ 360°</button>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Subtle first-use hint -->
+    <div id="orbitHint" class="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 z-10 px-3 py-1 rounded-full bg-black/45 border border-white/10 text-[11px] text-white/65 transition-opacity duration-700">
+      Glissez pour tourner à 360° · Molette/Pincer pour zoomer · Double-clic pour recentrer
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    "use strict";
+
+    // =========================================================================
+    // 1. IBJJF BELTS & PROGRESSIVE CURRICULUM (Blanche 1/10 -> Noire 10/10)
+    // =========================================================================
+    const BELTS = {
+      white:  { id: "white",  name: "Ceinture Blanche",  short: "Blanche",  hex: "#edf0f5", bar: "#14161a", rgb: [0.93, 0.94, 0.96], order: 0 },
+      blue:   { id: "blue",   name: "Ceinture Bleue",    short: "Bleue",    hex: "#2573eb", bar: "#14161a", rgb: [0.14, 0.45, 0.92], order: 1 },
+      purple: { id: "purple", name: "Ceinture Violette", short: "Violette", hex: "#7a40c7", bar: "#14161a", rgb: [0.48, 0.25, 0.78], order: 2 },
+      brown:  { id: "brown",  name: "Ceinture Marron",   short: "Marron",   hex: "#754529", bar: "#14161a", rgb: [0.46, 0.27, 0.16], order: 3 },
+      black:  { id: "black",  name: "Ceinture Noire",    short: "Noire",    hex: "#191c22", bar: "#d1292e", rgb: [0.10, 0.11, 0.13], order: 4 }
+    };
+
+    const CAMERA_PRESETS = [
+      { id: "free",     label: "360°",   title: "360° Libre",   az: 38,   el: 24, dist: 3.10, ty: 0.44 },
+      { id: "overhead", label: "Aérien", title: "Vue Aérienne", az: 0,    el: 76, dist: 3.25, ty: 0.30 },
+      { id: "mat",      label: "Sol",    title: "Ras du Sol",   az: 20,   el: 8,  dist: 2.60, ty: 0.32 },
+      { id: "grips",    label: "Grips",  title: "Focus Grips",  az: 56,   el: 18, dist: 1.85, ty: 0.48 },
+      { id: "profile",  label: "Profil", title: "Profil Pur",   az: 90,   el: 14, dist: 2.95, ty: 0.44 },
+      { id: "tori",     label: "Tori",   title: "Vue Tori",     az: -145, el: 22, dist: 2.40, ty: 0.54 }
+    ];
+
+    function pose(o = {}) {
+      return {
+        rp: o.rp || [0, 0.92, 0],
+        rr: o.rr || [0, 0, 0],
+        sp: o.sp || [0, 0, 0],
+        ch: o.ch || [0, 0, 0],
+        hd: o.hd || [0, 0, 0],
+        ls: o.ls || [0, 0, -14], le: o.le ?? 16,
+        rs: o.rs || [0, 0, 14],  re: o.re ?? 16,
+        lh: o.lh || [0, 0, 0],   lk: o.lk ?? 8, la: o.la ?? 0,
+        rh: o.rh || [0, 0, 0],   rk: o.rk ?? 8, ra: o.ra ?? 0
+      };
+    }
+
+    const TECHNIQUES = [
+      // --- CEINTURE BLANCHE (1-3) ---
+      {
+        id: "shrimp-hip-escape",
+        name: "Fuite de Hanches (Langouste)",
+        jp: "Ebi · Échappement Fondamental",
+        belt: "white", difficulty: 1, discipline: "both", category: "Fondamentaux",
+        startPos: "Sous Contrôle Latéral", endPos: "Récupération de Garde",
+        summary: "Le mouvement pilier du JJB : créer de l'espace en pivotant sur l'épaule et en reculant les hanches loin de la pression d'Uke.",
+        details: [
+          "Placez l'avant-bras supérieur en cadre sur le cou et l'autre main sur la hanche d'Uke sans tendre les bras.",
+          "Basculez sur le flanc grâce à un micro-pont, jamais dos à plat sur les deux omoplates.",
+          "Reculez le bassin en arc pour insérer immédiatement votre genou bouclier."
+        ],
+        mistakes: [
+          "Pousser avec les bras tendus au lieu de déplacer son bassin.",
+          "Rester plat sur le dos sous le poids d'Uke.",
+          "Oublier d'insérer le tibia/genou dans l'espace créé."
+        ],
+        counters: ["Crossface lourd", "Transition Nord-Sud"],
+        followUps: ["Garde Fermée", "Knee Shield Half Guard", "Renversement Ciseau"],
+        targetAnatomy: "Bassin, chaîne latérale & cadres osseux",
+        recommendedCam: "free", duration: 4.2,
+        phases: [
+          {
+            title: "Cadres & Structure",
+            instruction: "Positionnez l'avant-bras supérieur devant la gorge d'Uke et l'autre main contre sa hanche.",
+            cue: "Structure osseuse rigide : ne poussez pas Uke, créez un mur.",
+            tori: pose({ rp:[-0.12,0.14,0.0], rr:[-90,0,0], sp:[6,0,0], ch:[8,0,0], hd:[16,-14,0], ls:[-64,14,-22], le:86, rs:[-78,-22,34], re:88, lh:[-56,0,-14], lk:104, rh:[-56,0,14], rk:104 }),
+            uke:  pose({ rp:[0.46,0.44,-0.18], rr:[38,-90,0], sp:[14,0,0], ch:[16,0,0], hd:[-12,0,0], ls:[-56,16,-24], le:72, rs:[-56,-16,24], re:72, lh:[-26,0,-20], lk:114, rh:[-26,0,20], rk:114 }),
+            grips: [[0.06, 0.34, -0.24], [0.14, 0.28, 0.02]],
+            forces: [{"o": [-0.04, 0.3, -0.14], "d": [0.36, 0.1, 0.0]}]
+          },
+          {
+            title: "Micro-Pont & Flanc",
+            instruction: "Poussez dans les talons pour alléger la pression et tournez immédiatement sur votre flanc.",
+            cue: "Libérez l'omoplate extérieure pour permettre au bassin de glisser.",
+            tori: pose({ rp:[-0.22,0.22,0.04], rr:[-84,0,-48], sp:[10,0,8], ch:[12,0,8], hd:[18,-18,0], ls:[-76,18,-16], le:78, rs:[-82,-18,30], re:84, lh:[-42,0,-10], lk:90, rh:[-48,0,14], rk:96 }),
+            uke:  pose({ rp:[0.48,0.46,-0.18], rr:[32,-90,0], sp:[12,0,0], ch:[14,0,0], hd:[-10,0,0], ls:[-54,14,-24], le:70, rs:[-54,-14,24], re:70, lh:[-26,0,-20], lk:114, rh:[-26,0,20], rk:114 }),
+            grips: [[-0.36, 0.08, 0.52]],
+            forces: [{"o": [-0.2, 0.22, 0.04], "d": [-0.38, 0.18, 0.08]}]
+          },
+          {
+            title: "Recul du Bassin",
+            instruction: "Tendez la jambe d'appui pour projeter vos hanches en arrière en formant un C prononcé.",
+            cue: "Vos épaules restent fixes : seul le bassin recule de 40 cm.",
+            tori: pose({ rp:[-0.54,0.16,0.16], rr:[-88,-16,-72], sp:[22,0,12], ch:[20,0,12], hd:[18,-20,0], ls:[-84,14,-14], le:48, rs:[-78,-14,22], re:52, lh:[-86,0,-16], lk:104, rh:[-26,0,12], rk:38 }),
+            uke:  pose({ rp:[0.42,0.46,-0.18], rr:[24,-90,0], sp:[16,0,0], ch:[16,0,0], hd:[-8,0,0], ls:[-58,14,-22], le:68, rs:[-58,-14,22], re:68, lh:[-26,0,-20], lk:114, rh:[-26,0,20], rk:114 }),
+            grips: [[-0.08, 0.24, 0.06]],
+            forces: [{"o": [-0.32, 0.18, 0.1], "d": [-0.44, 0.0, 0.16]}]
+          },
+          {
+            title: "Insertion Genou & Garde",
+            instruction: "Glissez le genou inférieur entre vous et Uke pour reprendre la garde complète.",
+            cue: "Le tibia agit comme un bouclier mécanique bloquant toute pression.",
+            tori: pose({ rp:[-0.48,0.14,0.14], rr:[-90,-52,-18], sp:[14,0,0], ch:[14,0,0], hd:[18,0,0], ls:[-64,16,-24], le:66, rs:[-64,-16,24], re:66, lh:[-74,0,-24], lk:96, rh:[-62,0,28], rk:90 }),
+            uke:  pose({ rp:[0.36,0.46,-0.14], rr:[10,-120,0], sp:[14,0,0], ch:[12,0,0], hd:[6,0,0], ls:[-46,12,-24], le:60, rs:[-46,-12,24], re:60, lh:[-26,0,-18], lk:114, rh:[-26,0,18], rk:114 }),
+            grips: [[-0.02, 0.34, 0.02]],
+            forces: [{"o": [-0.34, 0.24, 0.1], "d": [0.38, 0.16, -0.14]}]
+          }
+        ]
+      },
+      {
+        id: "upa-bridge-roll",
+        name: "Pont et Roule (Upa)",
+        jp: "Upa · Échappement Montée",
+        belt: "white", difficulty: 1, discipline: "both", category: "Échappements",
+        startPos: "Sous Montée (Full Mount)", endPos: "Au-dessus en Garde Fermée",
+        summary: "Supprimez simultanément un bras et une cheville du même côté d'Uke avant d'exécuter un pont vertical puis une rotation par-dessus l'épaule.",
+        details: [
+          "Piégez le bras (poignet + coude) ET la cheville du même côté pour supprimer toute base.",
+          "Pontez verticalement vers le plafond avant de tourner sur votre épaule.",
+          "Gardez vos coudes serrés aux côtes dès le départ pour éviter la clé de bras."
+        ],
+        mistakes: [
+          "Tourner latéralement sans pont vertical préalable.",
+          "Oublier de bloquer le pied d'Uke au sol.",
+          "Tendre les bras vers le buste d'Uke."
+        ],
+        counters: ["High Mount", "S-Mount → Armbar"],
+        followUps: ["Posture en Garde Fermée", "Passage Genou Glissé"],
+        targetAnatomy: "Chaîne postérieure & suppression d'appuis",
+        recommendedCam: "profile", duration: 4.4,
+        phases: [
+          {
+            title: "Piégeage Bras & Pied",
+            instruction: "Collez le bras droit d'Uke à votre poitrine et bloquez sa cheville droite avec votre pied gauche.",
+            cue: "Sans appui latéral d'un côté, Uke ne peut plus freiner la bascule.",
+            tori: pose({ rp:[0,0.14,0], rr:[-90,0,0], sp:[4,0,0], ch:[6,0,0], hd:[14,0,0], ls:[-76,22,-22], le:94, rs:[-68,-20,24], re:92, lh:[-64,0,-12], lk:114, rh:[-64,0,12], rk:114 }),
+            uke:  pose({ rp:[0,0.5,-0.02], rr:[8,180,0], sp:[16,0,0], ch:[14,0,0], hd:[10,0,0], ls:[-46,14,-28], le:68, rs:[-56,-16,24], re:76, lh:[-24,0,-36], lk:116, rh:[-24,0,36], rk:116 }),
+            grips: [[-0.18, 0.36, -0.16], [-0.26, 0.12, 0.28]],
+            forces: [{"o": [-0.18, 0.38, -0.16], "d": [0.2, -0.16, 0.04]}]
+          },
+          {
+            title: "Pont Explosif",
+            instruction: "Propulsez les hanches vers le plafond en poussant dans vos talons pour projeter le poids d'Uke vers l'avant.",
+            cue: "Direction : 80% vertical, 20% diagonal au-dessus de l'épaule.",
+            tori: pose({ rp:[0,0.36,0.0], rr:[-76,0,-16], sp:[-14,0,0], ch:[-10,0,0], hd:[16,-14,0], ls:[-78,24,-18], le:96, rs:[-72,-22,20], re:94, lh:[-26,0,-12], lk:86, rh:[-26,0,12], rk:86 }),
+            uke:  pose({ rp:[-0.1,0.72,-0.1], rr:[18,180,26], sp:[14,0,0], ch:[12,0,0], hd:[8,0,0], ls:[-44,10,-28], le:66, rs:[-62,-10,22], re:78, lh:[-24,0,-36], lk:112, rh:[-24,0,36], rk:112 }),
+            grips: [[0.04, 0.06, 0.44]],
+            forces: [{"o": [0, 0.36, 0.0], "d": [-0.22, 0.52, -0.1]}]
+          },
+          {
+            title: "Bascule sur l'Épaule",
+            instruction: "Tournez le regard au-dessus de votre épaule gauche pour entraîner Uke sur le dos.",
+            cue: "La rotation de la tête entraîne toute la colonne vertébrale.",
+            tori: pose({ rp:[0.18,0.48,-0.06], rr:[24,140,-24], sp:[14,0,0], ch:[14,0,0], hd:[8,-16,0], ls:[-54,18,-26], le:74, rs:[-54,-18,26], re:74, lh:[-34,0,-24], lk:104, rh:[-30,0,26], rk:102 }),
+            uke:  pose({ rp:[-0.38,0.22,-0.04], rr:[-72,180,52], sp:[10,0,0], ch:[10,0,0], hd:[12,0,0], ls:[-48,14,-28], le:68, rs:[-54,-14,24], re:74, lh:[-44,0,-22], lk:88, rh:[-44,0,22], rk:88 }),
+            grips: [],
+            forces: [{"o": [-0.14, 0.48, -0.04], "d": [-0.46, -0.24, 0]}]
+          },
+          {
+            title: "Stabilisation au-dessus",
+            instruction: "Redressez le buste avec les mains sur les hanches d'Uke pour sécuriser votre posture.",
+            cue: "Dos droit, poids sur les talons pour prévenir les attaques de garde.",
+            tori: pose({ rp:[-0.34,0.46,-0.46], rr:[6,0,0], sp:[10,0,0], ch:[8,0,0], hd:[8,0,0], ls:[-44,12,-24], le:54, rs:[-44,-12,24], re:54, lh:[-24,0,-18], lk:114, rh:[-24,0,18], rk:114 }),
+            uke:  pose({ rp:[-0.34,0.14,0.16], rr:[-90,180,0], sp:[10,0,0], ch:[10,0,0], hd:[16,0,0], ls:[-54,16,-24], le:74, rs:[-54,-16,24], re:74, lh:[-46,0,-32], lk:78, rh:[-46,0,32], rk:78 }),
+            grips: [[-0.34, 0.28, 0.02]],
+            forces: []
+          }
+        ]
+      },
+      {
+        id: "rear-naked-choke",
+        name: "Étranglement Arrière (Mata Leão)",
+        jp: "Hadaka-Jime · Soumission",
+        belt: "white", difficulty: 2, discipline: "both", category: "Soumissions",
+        startPos: "Prise de Dos (Back Control)", endPos: "Soumission Carotidienne",
+        summary: "La soumission la plus efficace en Gi, No-Gi et MMA : compression symétrique des deux artères carotides depuis le contrôle dorsal.",
+        details: [
+          "Centrez le pli du coude exactement sous le menton d'Uke.",
+          "Glissez la main arrière derrière la tête sans exposer votre coude.",
+          "Terminez en gonflant le sternum et en rapprochant vos deux coudes."
+        ],
+        mistakes: [
+          "Tirer vers l'arrière au lieu de comprimer latéralement les coudes.",
+          "Croiser les chevilles devant les hanches d'Uke.",
+          "Laisser la main arrière devant le front d'Uke."
+        ],
+        counters: ["Combat de mains 2-vs-1", "Épaules au sol côté underhook"],
+        followUps: ["Armbar depuis le dos", "Body Triangle", "Bow & Arrow (Gi)"],
+        targetAnatomy: "Artères carotides bilatérales",
+        recommendedCam: "grips", duration: 4.4,
+        phases: [
+          {
+            title: "Contrôle Seatbelt",
+            instruction: "Insérez vos deux crochets entre les cuisses d'Uke et verrouillez le Seatbelt contre sa poitrine.",
+            cue: "Zéro espace entre votre poitrine et les omoplates d'Uke.",
+            tori: pose({ rp:[0,0.15,-0.08], rr:[-8,0,0], sp:[8,0,0], ch:[10,0,0], hd:[8,14,-10], ls:[-64,28,-28], le:86, rs:[-84,-24,32], re:92, lh:[-86,0,-38], lk:56, rh:[-86,0,38], rk:56 }),
+            uke:  pose({ rp:[0,0.14,0.28], rr:[-4,0,0], sp:[12,0,0], ch:[12,0,0], hd:[14,0,0], ls:[-44,24,-22], le:104, rs:[-44,-24,22], re:104, lh:[-84,0,-16], lk:54, rh:[-84,0,16], rk:54 }),
+            grips: [[0.02, 0.48, 0.42]],
+            forces: [{"o": [0, 0.48, 0.02], "d": [0, 0, 0.34]}]
+          },
+          {
+            title: "Lame sous le Menton",
+            instruction: "Faites glisser votre avant-bras droit profondément sous le menton jusqu'à l'épaule opposée.",
+            cue: "Le pli du coude s'aligne parfaitement sur la ligne médiane du menton.",
+            tori: pose({ rp:[0,0.15,-0.06], rr:[-10,4,0], sp:[8,4,0], ch:[10,6,0], hd:[8,16,-12], ls:[-58,24,-30], le:82, rs:[-116,-36,30], re:112, lh:[-86,0,-38], lk:58, rh:[-86,0,38], rk:58 }),
+            uke:  pose({ rp:[0,0.14,0.28], rr:[-4,0,0], sp:[10,0,0], ch:[10,0,0], hd:[8,-6,0], ls:[-60,22,-20], le:110, rs:[-58,-22,20], re:108, lh:[-84,0,-16], lk:54, rh:[-84,0,16], rk:54 }),
+            grips: [[0, 0.62, 0.34]],
+            forces: [{"o": [0.24, 0.62, 0.28], "d": [-0.42, 0, 0.08]}]
+          },
+          {
+            title: "Verrouillage Biceps & Nuque",
+            instruction: "Saisissez votre biceps gauche et cachez votre paume gauche derrière la nuque d'Uke.",
+            cue: "Collez votre tempe à celle d'Uke pour verrouiller sa tête.",
+            tori: pose({ rp:[0,0.15,-0.06], rr:[-12,2,0], sp:[6,2,0], ch:[8,4,0], hd:[10,18,-14], ls:[-122,34,-28], le:118, rs:[-118,-42,26], re:120, lh:[-86,0,-36], lk:60, rh:[-86,0,36], rk:60 }),
+            uke:  pose({ rp:[0,0.14,0.28], rr:[-6,0,0], sp:[8,0,0], ch:[8,0,0], hd:[14,0,0], ls:[-72,24,-18], le:114, rs:[-70,-24,18], re:112, lh:[-84,0,-16], lk:54, rh:[-84,0,16], rk:54 }),
+            grips: [[-0.14, 0.64, 0.28], [0.02, 0.74, 0.18]],
+            forces: []
+          },
+          {
+            title: "Expansion & Finition",
+            instruction: "Bombez la poitrine, tirez les épaules en arrière et resserrez les coudes jusqu'au tap.",
+            cue: "Compression circulaire à 360° autour du cou, sans force superflue.",
+            tori: pose({ rp:[0,0.15,-0.1], rr:[-20,0,0], sp:[-6,0,0], ch:[-4,0,0], hd:[12,18,-16], ls:[-124,38,-24], le:124, rs:[-122,-46,22], re:126, lh:[-82,0,-36], lk:58, rh:[-82,0,36], rk:58 }),
+            uke:  pose({ rp:[0,0.14,0.26], rr:[-12,0,0], sp:[-4,0,0], ch:[-2,0,0], hd:[18,0,0], ls:[-78,22,-18], le:114, rs:[-78,-22,18], re:114, lh:[-82,0,-16], lk:54, rh:[-82,0,16], rk:54 }),
+            grips: [[0, 0.64, 0.32]],
+            forces: [{"o": [0, 0.48, 0.02], "d": [0, 0.06, 0.34]}, {"o": [0.18, 0.62, 0.34], "d": [-0.26, 0, -0.16]}]
+          }
+        ]
+      },
+      {
+        id: "scissor-sweep",
+        name: "Renversement Ciseau (Scissor Sweep)",
+        jp: "Kani-Basami Gaeshi · Renversement",
+        belt: "white", difficulty: 2, discipline: "both", category: "Renversements",
+        startPos: "Garde Fermée", endPos: "Position Montée (Full Mount)",
+        summary: "Déséquilibrez Uke vers l'avant puis actionnez vos deux jambes en ciseau opposé pour le renverser directement en position Montée.",
+        details: [
+          "Effectuez une sortie de hanche avant de poser votre tibia en diagonale sur le buste.",
+          "Tirez Uke pour décoller ses fesses de ses talons (Kuzushi) avant de balayer.",
+          "La jambe inférieure fauche le genou au ras du tatami."
+        ],
+        mistakes: [
+          "Lancer le ciseau alors qu'Uke reste assis sur ses talons.",
+          "Rester dos à plat au lieu de basculer sur la hanche.",
+          "Relâcher les grips pendant la montée."
+        ],
+        counters: ["Reculer le genou & Knee Cut Pass", "Ouverture de garde debout"],
+        followUps: ["Full Mount", "Armbar montée", "Triangle si Uke poste le bras"],
+        targetAnatomy: "Ligne d'équilibre genou-épaule opposée",
+        recommendedCam: "free", duration: 4.4,
+        phases: [
+          {
+            title: "Grips & Sortie de Hanche",
+            instruction: "Contrôlez col/nuque et manche opposée, ouvrez la garde et basculez sur votre hanche.",
+            cue: "Angle latéral de 45° pour armer le tibia bouclier.",
+            tori: pose({ rp:[-0.06,0.15,-0.24], rr:[-88,-12,-38], sp:[14,0,6], ch:[12,0,8], hd:[18,0,0], ls:[-72,16,-20], le:72, rs:[-68,-20,22], re:76, lh:[-58,0,-26], lk:88, rh:[-74,0,26], rk:96 }),
+            uke:  pose({ rp:[0.04,0.46,0.46], rr:[8,180,0], sp:[14,0,0], ch:[12,0,0], hd:[8,0,0], ls:[-46,12,-22], le:60, rs:[-46,-12,22], re:60, lh:[-24,0,-18], lk:114, rh:[-24,0,18], rk:114 }),
+            grips: [[0.06, 0.64, 0.38], [-0.18, 0.46, 0.26]],
+            forces: [{"o": [0.04, 0.62, 0.36], "d": [0, -0.14, -0.4]}]
+          },
+          {
+            title: "Tibia Diagonal & Kuzushi",
+            instruction: "Placez votre tibia en diagonale sur la poitrine d'Uke et chargez son poids au-dessus de vos hanches.",
+            cue: "Décollez ses fesses de ses talons pour annuler sa stabilité.",
+            tori: pose({ rp:[-0.12,0.16,-0.24], rr:[-86,-18,-54], sp:[16,0,8], ch:[14,0,10], hd:[18,0,0], ls:[-78,20,-16], le:78, rs:[-74,-22,18], re:82, lh:[-36,0,-26], lk:74, rh:[-88,0,30], rk:86 }),
+            uke:  pose({ rp:[0.04,0.48,0.34], rr:[18,180,0], sp:[20,0,0], ch:[18,0,0], hd:[8,0,0], ls:[-56,14,-22], le:68, rs:[-54,-14,22], re:68, lh:[-24,0,-20], lk:112, rh:[-24,0,20], rk:112 }),
+            grips: [[0.02, 0.46, 0.2]],
+            forces: [{"o": [0.06, 0.48, 0.22], "d": [-0.42, 0.1, 0]}, {"o": [-0.14, 0.14, 0.26], "d": [0.42, 0, 0]}]
+          },
+          {
+            title: "Action Ciseau",
+            instruction: "Fauchez le genou d'Uke tout en poussant son torse dans le sens opposé avec la jambe haute.",
+            cue: "Deux forces parallèles et contraires génèrent un renversement pur.",
+            tori: pose({ rp:[0.14,0.32,-0.16], rr:[-42,-36,-48], sp:[12,0,0], ch:[12,0,0], hd:[12,0,0], ls:[-64,18,-22], le:72, rs:[-64,-18,22], re:72, lh:[-32,0,-28], lk:64, rh:[-66,0,30], rk:74 }),
+            uke:  pose({ rp:[-0.36,0.26,0.26], rr:[-68,165,-42], sp:[12,0,0], ch:[12,0,0], hd:[14,0,0], ls:[-46,12,-28], le:64, rs:[-58,-12,24], re:74, lh:[-44,0,-20], lk:84, rh:[-44,0,20], rk:84 }),
+            grips: [],
+            forces: [{"o": [-0.2, 0.44, 0.24], "d": [-0.46, -0.22, 0]}]
+          },
+          {
+            title: "Montée Finale (Full Mount)",
+            instruction: "Suivez le mouvement en maintenant le contrôle du col pour stabiliser la Montée complète.",
+            cue: "Genoux serrés aux côtes, poids ancré dans le bassin.",
+            tori: pose({ rp:[-0.34,0.5,0.18], rr:[8,0,0], sp:[12,0,0], ch:[10,0,0], hd:[10,0,0], ls:[-44,12,-24], le:60, rs:[-44,-12,24], re:60, lh:[-24,0,-36], lk:116, rh:[-24,0,36], rk:116 }),
+            uke:  pose({ rp:[-0.34,0.14,0.18], rr:[-90,180,0], sp:[6,0,0], ch:[8,0,0], hd:[16,0,0], ls:[-46,20,-24], le:92, rs:[-46,-20,24], re:92, lh:[-36,0,-12], lk:64, rh:[-36,0,12], rk:64 }),
+            grips: [[-0.34, 0.44, 0.2]],
+            forces: []
+          }
+        ]
+      },
+      {
+        id: "armbar-closed-guard",
+        name: "Clé de Bras (Armbar / Juji-Gatame)",
+        jp: "Ude-Hishigi-Juji-Gatame · Soumission",
+        belt: "white", difficulty: 3, discipline: "both", category: "Soumissions",
+        startPos: "Garde Fermée", endPos: "Hyperextension contrôlée du coude",
+        summary: "Isolez un bras en travers de votre axe central, pivotez à 90° perpendiculairement à Uke et utilisez vos hanches comme point d'appui.",
+        details: [
+          "Pivotez à 90° jusqu'à voir dans l'oreille d'Uke avant de passer la jambe sur son visage.",
+          "Serrez fermement les genoux (pieds non croisés), talons lourds vers le sol.",
+          "Pouce d'Uke orienté vers le plafond puis élévation douce des hanches."
+        ],
+        mistakes: [
+          "Tirer avec les bras sans lever les hanches.",
+          "Écarter les genoux et perdre l'isolation du coude.",
+          "Ne pas contrôler la posture d'Uke avant d'ouvrir la garde."
+        ],
+        counters: ["Hitchhiker Escape", "Stack Pass"],
+        followUps: ["Triangle Choke", "Omoplata", "Flower Sweep"],
+        targetAnatomy: "Articulation du coude sur levier pelvien",
+        recommendedCam: "overhead", duration: 4.6,
+        phases: [
+          {
+            title: "Isolation en Diagonale",
+            instruction: "Tirez le bras droit d'Uke en travers de votre ligne médiane en contrôlant son épaule opposée.",
+            cue: "Couper la ligne centrale empêche Uke de redresser le buste.",
+            tori: pose({ rp:[0,0.14,-0.22], rr:[-90,0,0], sp:[10,0,0], ch:[12,0,0], hd:[18,0,0], ls:[-74,20,-20], le:82, rs:[-72,-22,20], re:84, lh:[-50,0,-32], lk:82, rh:[-50,0,32], rk:82 }),
+            uke:  pose({ rp:[0,0.46,0.44], rr:[10,180,0], sp:[16,0,0], ch:[14,0,0], hd:[10,0,0], ls:[-74,22,-16], le:44, rs:[-48,-12,24], re:64, lh:[-24,0,-18], lk:114, rh:[-24,0,18], rk:114 }),
+            grips: [[-0.08, 0.4, 0.14]],
+            forces: [{"o": [0.12, 0.44, 0.22], "d": [-0.34, -0.06, -0.24]}]
+          },
+          {
+            title: "Pied sur Hanche & Pivot 90°",
+            instruction: "Posez le pied gauche sur la hanche d'Uke, montez la jambe droite haut sur son dos et pivotez à 90°.",
+            cue: "La jambe haute sur l'omoplate verrouille sa posture.",
+            tori: pose({ rp:[0.24,0.15,-0.16], rr:[-88,-52,0], sp:[14,0,0], ch:[14,0,0], hd:[18,0,0], ls:[-78,18,-18], le:86, rs:[-74,-20,18], re:84, lh:[-64,0,-26], lk:88, rh:[-92,0,26], rk:80 }),
+            uke:  pose({ rp:[-0.08,0.46,0.38], rr:[14,180,0], sp:[20,0,0], ch:[18,0,0], hd:[12,0,0], ls:[-84,18,-14], le:26, rs:[-46,-10,24], re:64, lh:[-24,0,-18], lk:114, rh:[-24,0,18], rk:114 }),
+            grips: [[-0.22, 0.38, 0.26]],
+            forces: [{"o": [0.18, 0.2, -0.18], "d": [0.38, 0, 0.24]}]
+          },
+          {
+            title: "Jambe sur le Visage",
+            instruction: "Passez la jambe gauche devant le visage d'Uke pour plaquer ses épaules vers le tatami.",
+            cue: "Ischio-jambiers lourds vers le sol, genoux déjà pincés.",
+            tori: pose({ rp:[0.34,0.16,0.12], rr:[-88,-88,0], sp:[12,0,0], ch:[12,0,0], hd:[16,0,0], ls:[-76,16,-14], le:92, rs:[-76,-16,14], re:92, lh:[-86,0,-12], lk:74, rh:[-92,0,14], rk:72 }),
+            uke:  pose({ rp:[-0.24,0.46,0.26], rr:[22,180,0], sp:[24,0,0], ch:[22,0,0], hd:[16,0,0], ls:[-92,8,-8], le:10, rs:[-44,-12,26], re:66, lh:[-24,0,-18], lk:114, rh:[-24,0,18], rk:114 }),
+            grips: [[0.08, 0.44, 0.16]],
+            forces: [{"o": [-0.14, 0.52, 0.14], "d": [0, -0.36, 0]}]
+          },
+          {
+            title: "Extension des Hanches",
+            instruction: "Serrez les genoux, pouce d'Uke vers le plafond, et élevez lentement le bassin jusqu'au tap.",
+            cue: "2 cm d'élévation pelvienne suffisent lorsque le coude est parfaitement isolé.",
+            tori: pose({ rp:[0.38,0.26,0.12], rr:[-78,-90,0], sp:[-10,0,0], ch:[-8,0,0], hd:[10,0,0], ls:[-68,14,-12], le:98, rs:[-68,-14,12], re:98, lh:[-74,0,-10], lk:70, rh:[-82,0,12], rk:68 }),
+            uke:  pose({ rp:[-0.28,0.46,0.26], rr:[26,180,0], sp:[26,0,0], ch:[24,0,0], hd:[18,0,0], ls:[-96,6,-6], le:4, rs:[-42,-12,26], re:68, lh:[-24,0,-18], lk:114, rh:[-24,0,18], rk:114 }),
+            grips: [[0.26, 0.48, 0.12]],
+            forces: [{"o": [0.24, 0.26, 0.12], "d": [0, 0.4, 0]}, {"o": [0.34, 0.48, 0.12], "d": [0.16, -0.28, 0]}]
+          }
+        ]
+      },
+
+      // --- CEINTURE BLEUE (4-5) ---
+      {
+        id: "triangle-choke",
+        name: "Étranglement Triangle (Sankaku-Jime)",
+        jp: "Sankaku-Jime · Soumission",
+        belt: "blue", difficulty: 4, discipline: "both", category: "Soumissions",
+        startPos: "Garde Fermée / Ouverte", endPos: "Étranglement Carotidien par les Jambes",
+        summary: "Piégez la tête et un bras d'Uke dans un triangle verrouillé par vos jambes, coupez l'angle à 90° et serrez les cuisses.",
+        details: [
+          "Un bras dedans, un bras dehors : poussez le bras libre vers la hanche en montant les hanches.",
+          "Tenez votre propre tibia (jamais le pied) pour couper l'angle perpendiculairement.",
+          "Orteils fléchis vers le ciel, genoux pincés ensemble et traction sur l'arrière de la tête."
+        ],
+        mistakes: [
+          "Rester face à Uke sans couper l'angle à 90°.",
+          "Tirer son pied (risque d'entorse du genou).",
+          "Laisser l'épaule d'Uke bloquer l'espace interne."
+        ],
+        counters: ["Posture haute rapide", "Over-Under Stack Defense"],
+        followUps: ["Armbar sur le bras piégé", "Kimura", "Omoplata"],
+        targetAnatomy: "Carotide gauche (cuisse) + carotide droite (épaule d'Uke)",
+        recommendedCam: "overhead", duration: 4.8,
+        phases: [
+          {
+            title: "Asymétrie des Bras",
+            instruction: "Poussez le bras gauche d'Uke vers sa hanche et tirez son bras droit vers votre poitrine.",
+            cue: "Créez une ouverture diagonale nette entre le cou et l'aisselle.",
+            tori: pose({ rp:[0,0.14,-0.24], rr:[-90,0,0], sp:[10,0,0], ch:[12,0,0], hd:[18,0,0], ls:[-70,18,-20], le:72, rs:[-64,-18,20], re:64, lh:[-52,0,-30], lk:84, rh:[-52,0,30], rk:84 }),
+            uke:  pose({ rp:[0,0.46,0.44], rr:[8,180,0], sp:[16,0,0], ch:[14,0,0], hd:[10,0,0], ls:[-36,8,-26], le:48, rs:[-72,-16,18], re:60, lh:[-24,0,-18], lk:114, rh:[-24,0,18], rk:114 }),
+            grips: [[0.12, 0.42, 0.16]],
+            forces: [{"o": [-0.14, 0.42, 0.18], "d": [0, -0.1, 0.36]}]
+          },
+          {
+            title: "Projection des Hanches",
+            instruction: "Élevez le bassin haut pour lancer votre jambe droite par-dessus la nuque d'Uke.",
+            cue: "Plus vos hanches montent haut, plus le verrouillage est profond.",
+            tori: pose({ rp:[0,0.26,-0.16], rr:[-76,0,0], sp:[14,0,0], ch:[14,0,0], hd:[20,0,0], ls:[-74,18,-18], le:80, rs:[-76,-20,18], re:84, lh:[-74,0,-30], lk:82, rh:[-104,0,22], rk:58 }),
+            uke:  pose({ rp:[0,0.46,0.38], rr:[18,180,0], sp:[22,0,0], ch:[20,0,0], hd:[16,0,0], ls:[-30,8,-28], le:52, rs:[-80,-20,16], re:70, lh:[-24,0,-18], lk:114, rh:[-24,0,18], rk:114 }),
+            grips: [[0.02, 0.62, 0.24]],
+            forces: [{"o": [0, 0.26, -0.14], "d": [0, 0.42, 0.18]}]
+          },
+          {
+            title: "Coupe d'Angle à 90°",
+            instruction: "Tenez votre tibia droit, posez le pied gauche sur la hanche d'Uke et pivotez perpendiculairement.",
+            cue: "Regardez dans son oreille : son épaule se plaque contre sa carotide.",
+            tori: pose({ rp:[-0.22,0.16,-0.08], rr:[-86,46,0], sp:[16,0,0], ch:[16,0,0], hd:[20,0,0], ls:[-80,22,-16], le:88, rs:[-72,-20,18], re:84, lh:[-74,0,-24], lk:90, rh:[-104,0,12], rk:86 }),
+            uke:  pose({ rp:[0.12,0.46,0.36], rr:[24,180,0], sp:[26,0,0], ch:[24,0,0], hd:[20,0,0], ls:[-28,8,-28], le:54, rs:[-84,-26,12], re:78, lh:[-24,0,-18], lk:114, rh:[-24,0,18], rk:114 }),
+            grips: [[-0.04, 0.52, 0.18]],
+            forces: [{"o": [-0.18, 0.22, -0.1], "d": [-0.36, 0, 0.22]}]
+          },
+          {
+            title: "Verrouillage Figure-Four",
+            instruction: "Fermez le creux du genou sur la cheville, pincez les genoux et tirez la tête d'Uke vers le bas.",
+            cue: "Compression bilatérale instantanée dès que les cuisses se referment.",
+            tori: pose({ rp:[-0.26,0.18,-0.04], rr:[-84,56,0], sp:[14,0,0], ch:[14,0,0], hd:[20,0,0], ls:[-84,18,-16], le:92, rs:[-84,-18,16], re:92, lh:[-86,0,-14], lk:96, rh:[-100,0,8], rk:94 }),
+            uke:  pose({ rp:[0.14,0.46,0.34], rr:[28,180,0], sp:[28,0,0], ch:[26,0,0], hd:[24,0,0], ls:[-26,8,-28], le:54, rs:[-86,-30,10], re:82, lh:[-24,0,-18], lk:114, rh:[-24,0,18], rk:114 }),
+            grips: [[-0.02, 0.54, 0.18]],
+            forces: [{"o": [0.1, 0.54, 0.2], "d": [-0.24, -0.14, -0.12]}]
+          }
+        ]
+      },
+      {
+        id: "knee-cut-pass",
+        name: "Passage Genou Glissé (Knee Cut)",
+        jp: "Hiza-Kiri Pass · Passage de Garde",
+        belt: "blue", difficulty: 4, discipline: "both", category: "Passages",
+        startPos: "Garde Ouverte / Headquarters", endPos: "Contrôle Latéral (Side Control)",
+        summary: "Le passage de garde référence en compétition : trancher la cuisse d'Uke avec votre tibia en diagonale tout en verrouillant l'underhook opposé.",
+        details: [
+          "Gagnez impérativement l'underhook lointain avant de descendre le genou au sol.",
+          "Tirez le coude ou le revers opposé vers le haut pour aplatir les omoplates d'Uke.",
+          "Glissez le tibia en pression constante jusqu'au tatami sans sauter."
+        ],
+        mistakes: [
+          "Céder l'underhook et exposer son dos.",
+          "Garder la tête trop haute face au genou bouclier.",
+          "Coincer le pied arrière en demi-garde."
+        ],
+        counters: ["Dog Fight Underhook Sweep", "Reverse De La Riva"],
+        followUps: ["Side Control", "Montée", "D'Arce Choke"],
+        targetAnatomy: "Ligne de hanche & espace sous-aisselle",
+        recommendedCam: "free", duration: 4.2,
+        phases: [
+          {
+            title: "Position Headquarters",
+            instruction: "Immobilisez la jambe d'Uke entre vos cuisses, poids bas sur ses hanches.",
+            cue: "Neutralisez ses crochets en ancrant votre centre de gravité.",
+            tori: pose({ rp:[0.14,0.74,-0.58], rr:[14,0,0], sp:[18,0,0], ch:[16,0,0], hd:[-8,0,0], ls:[-58,12,-20], le:50, rs:[-62,-12,20], re:54, lh:[-36,0,-16], lk:64, rh:[-42,0,16], rk:74 }),
+            uke:  pose({ rp:[0,0.14,0.22], rr:[-88,180,0], sp:[14,0,0], ch:[14,0,0], hd:[20,0,0], ls:[-54,16,-24], le:78, rs:[-54,-16,24], re:78, lh:[-56,0,-26], lk:92, rh:[-44,0,26], rk:82 }),
+            grips: [[-0.1, 0.34, -0.16]],
+            forces: [{"o": [0.12, 0.7, -0.46], "d": [0, -0.32, 0.26]}]
+          },
+          {
+            title: "Ouverture & Underhook",
+            instruction: "Écrasez la cuisse droite d'Uke et plongez votre bras gauche profondément sous son aisselle.",
+            cue: "Votre tête passe sous son menton pour bloquer sa fuite de hanches.",
+            tori: pose({ rp:[0.24,0.56,-0.32], rr:[24,-14,0], sp:[20,-8,0], ch:[18,-10,0], hd:[-10,0,0], ls:[-82,18,-18], le:60, rs:[-68,-16,20], re:68, lh:[-44,0,-16], lk:88, rh:[-52,0,22], rk:98 }),
+            uke:  pose({ rp:[-0.04,0.14,0.22], rr:[-88,180,-14], sp:[14,0,0], ch:[14,0,0], hd:[18,0,0], ls:[-58,18,-22], le:82, rs:[-54,-16,24], re:80, lh:[-54,0,-28], lk:92, rh:[-32,0,34], rk:76 }),
+            grips: [[-0.12, 0.32, 0.36]],
+            forces: [{"o": [0.2, 0.48, -0.24], "d": [-0.24, -0.18, 0.4]}]
+          },
+          {
+            title: "Glissement du Genou",
+            instruction: "Faites glisser votre genou droit en diagonale jusqu'au tatami contre les côtes d'Uke.",
+            cue: "Pression continue du tibia + traction du bras opposé vers le haut.",
+            tori: pose({ rp:[0.36,0.46,-0.02], rr:[32,-52,0], sp:[18,-10,0], ch:[16,-10,0], hd:[-10,0,0], ls:[-76,20,-18], le:70, rs:[-68,-18,22], re:74, lh:[-26,0,-20], lk:104, rh:[-42,0,26], rk:112 }),
+            uke:  pose({ rp:[-0.1,0.14,0.24], rr:[-90,180,0], sp:[10,0,0], ch:[10,0,0], hd:[16,0,0], ls:[-50,18,-26], le:80, rs:[-54,-20,24], re:84, lh:[-44,0,-28], lk:82, rh:[-26,0,34], rk:64 }),
+            grips: [[0.16, 0.1, 0.08]],
+            forces: [{"o": [0.24, 0.38, -0.08], "d": [-0.26, -0.22, 0.3]}]
+          },
+          {
+            title: "Contrôle Latéral",
+            instruction: "Libérez le pied arrière et plaquez poitrine contre poitrine avec Crossface et Underhook.",
+            cue: "Hanches basses, orteils actifs : 3 points validés en compétition.",
+            tori: pose({ rp:[0.44,0.44,0.34], rr:[38,-90,0], sp:[14,0,0], ch:[16,0,0], hd:[-10,0,0], ls:[-64,16,-24], le:78, rs:[-64,-16,24], re:78, lh:[-26,0,-20], lk:114, rh:[-26,0,20], rk:114 }),
+            uke:  pose({ rp:[-0.12,0.14,0.22], rr:[-90,180,0], sp:[6,0,0], ch:[8,0,0], hd:[14,-18,0], ls:[-44,18,-28], le:88, rs:[-44,-18,28], re:88, lh:[-38,0,-14], lk:74, rh:[-38,0,14], rk:74 }),
+            grips: [[0.02, 0.34, 0.42]],
+            forces: []
+          }
+        ]
+      },
+      {
+        id: "kimura-side-control",
+        name: "Kimura (Clé d'Épaule Figure-Four)",
+        jp: "Ude-Garami · Soumission",
+        belt: "blue", difficulty: 4, discipline: "both", category: "Soumissions",
+        startPos: "Contrôle Latéral", endPos: "Clé d'épaule en rotation interne",
+        summary: "Isolez le bras d'Uke en figure-quatre sans pouce, enjambez sa tête en Nord-Sud et appliquez une rotation contrôlée vers l'arrière de la nuque.",
+        details: [
+          "Utilisez des prises sans pouce (Monkey Grip) sur le poignet d'Uke et votre propre poignet.",
+          "Conservez le coude d'Uke fléchi à exactement 90° durant toute la rotation.",
+          "Faites pivoter votre buste entier plutôt que de tirer uniquement avec les bras."
+        ],
+        mistakes: [
+          "Laisser le bras d'Uke se tendre.",
+          "Soulever le coude trop tôt sans passer en Nord-Sud.",
+          "Laisser Uke tourner ses épaules pour suivre la rotation."
+        ],
+        counters: ["Saisir sa ceinture/cuisse", "Armbar de contre"],
+        followUps: ["Armbar Nord-Sud", "Kimura Trap → Dos", "Tarikoplata"],
+        targetAnatomy: "Coiffe des rotateurs & capsule scapulo-humérale",
+        recommendedCam: "grips", duration: 4.4,
+        phases: [
+          {
+            title: "Fixation au Sol",
+            instruction: "Plaquez le poignet gauche d'Uke au tatami avec un grip sans pouce, coude à 90°.",
+            cue: "Collez son dos de main au sol pour couper son angle de défense.",
+            tori: pose({ rp:[0.48,0.44,-0.16], rr:[34,-90,0], sp:[14,0,0], ch:[16,0,0], hd:[-10,0,0], ls:[-68,18,-20], le:80, rs:[-64,-18,20], re:78, lh:[-26,0,-20], lk:114, rh:[-26,0,20], rk:114 }),
+            uke:  pose({ rp:[-0.1,0.14,0.04], rr:[-90,0,0], sp:[6,0,0], ch:[8,0,0], hd:[14,0,0], ls:[-44,18,-24], le:86, rs:[-48,-18,54], re:90, lh:[-44,0,-14], lk:80, rh:[-44,0,14], rk:80 }),
+            grips: [[0.22, 0.16, -0.22]],
+            forces: [{"o": [0.22, 0.3, -0.22], "d": [0, -0.22, 0]}]
+          },
+          {
+            title: "Verrouillage Figure-Four",
+            instruction: "Glissez le bras libre sous le triceps d'Uke et saisissez votre propre poignet.",
+            cue: "Coudes serrés au torse pour souder le bras d'Uke à votre centre.",
+            tori: pose({ rp:[0.44,0.44,-0.32], rr:[32,-112,0], sp:[16,0,0], ch:[18,0,0], hd:[-8,0,0], ls:[-74,26,-16], le:90, rs:[-74,-26,16], re:90, lh:[-26,0,-22], lk:114, rh:[-26,0,22], rk:114 }),
+            uke:  pose({ rp:[-0.1,0.14,0.04], rr:[-90,0,0], sp:[6,0,0], ch:[8,0,0], hd:[14,0,0], ls:[-44,18,-24], le:86, rs:[-38,-14,68], re:90, lh:[-44,0,-14], lk:80, rh:[-44,0,14], rk:80 }),
+            grips: [[0.2, 0.24, -0.26]],
+            forces: []
+          },
+          {
+            title: "Passage Nord-Sud",
+            instruction: "Enjambez la tête d'Uke pour bloquer sa rotation défensive et isoler son épaule.",
+            cue: "Votre tibia verrouille sa tête au tatami.",
+            tori: pose({ rp:[0.28,0.46,-0.68], rr:[28,-154,0], sp:[18,0,0], ch:[18,0,0], hd:[-10,0,0], ls:[-78,28,-14], le:94, rs:[-78,-28,14], re:94, lh:[-26,0,-22], lk:114, rh:[-26,0,22], rk:114 }),
+            uke:  pose({ rp:[-0.1,0.14,0.06], rr:[-90,0,10], sp:[6,0,0], ch:[8,0,0], hd:[14,0,0], ls:[-44,18,-24], le:86, rs:[-28,-12,78], re:90, lh:[-44,0,-14], lk:80, rh:[-44,0,14], rk:80 }),
+            grips: [[0.02, 0.26, -0.44]],
+            forces: [{"o": [0.2, 0.24, -0.28], "d": [-0.14, 0.18, -0.32]}]
+          },
+          {
+            title: "Rotation & Finition",
+            instruction: "Décollez légèrement le coude et pivotez le tronc pour amener le poignet vers l'omoplate.",
+            cue: "Contrôle lent et progressif jusqu'au tap immédiat.",
+            tori: pose({ rp:[0.24,0.46,-0.72], rr:[26,-164,0], sp:[14,-16,0], ch:[16,-20,0], hd:[-10,0,0], ls:[-82,30,-12], le:96, rs:[-82,-30,12], re:96, lh:[-26,0,-22], lk:114, rh:[-26,0,22], rk:114 }),
+            uke:  pose({ rp:[-0.1,0.15,0.06], rr:[-88,0,18], sp:[6,0,0], ch:[8,0,0], hd:[16,-12,0], ls:[-44,18,-24], le:86, rs:[-16,-10,88], re:90, lh:[-44,0,-14], lk:80, rh:[-44,0,14], rk:80 }),
+            grips: [[0.14, 0.26, -0.24]],
+            forces: [{"o": [0.18, 0.28, -0.3], "d": [-0.2, 0.26, -0.2]}]
+          }
+        ]
+      },
+      {
+        id: "cross-collar-choke",
+        name: "Étranglement Croisé (Cross Collar)",
+        jp: "Juji-Jime · Soumission Gi",
+        belt: "blue", difficulty: 5, discipline: "gi", category: "Soumissions",
+        startPos: "Position Montée (Gi)", endPos: "Soumission au Kimono",
+        summary: "L'étranglement classique en kimono : deux saisies profondes croisées dans le col d'Uke suivies d'une torsion des poignets et d'un abaissement des coudes.",
+        details: [
+          "Première main paume vers le ciel, pouce glissé profondément derrière la nuque.",
+          "Posez le front au tatami pour rendre tout renversement Upa impossible.",
+          "Tournez les poignets en ramenant les coudes serrés vers vos côtes."
+        ],
+        mistakes: [
+          "Saisir trop bas sur le revers.",
+          "Écarter les coudes vers l'extérieur.",
+          "Rester trop haut et se faire renverser en Upa."
+        ],
+        counters: ["Défense téléphone", "Pont et Roule (Upa)"],
+        followUps: ["Armbar montée", "Ezekiel Choke"],
+        targetAnatomy: "Carotides comprimées par le col du kimono",
+        recommendedCam: "grips", duration: 4.2,
+        phases: [
+          {
+            title: "1ère Main Profonde",
+            instruction: "Ouvrez le revers et glissez la première main (paume vers le ciel) jusqu'à la nuque.",
+            cue: "Le radius appuie directement contre la carotide.",
+            tori: pose({ rp:[0,0.5,0.02], rr:[10,180,0], sp:[18,0,0], ch:[16,0,0], hd:[12,0,0], ls:[-60,20,-18], le:72, rs:[-68,-14,18], re:66, lh:[-24,0,-36], lk:116, rh:[-24,0,36], rk:116 }),
+            uke:  pose({ rp:[0,0.14,0.02], rr:[-90,0,0], sp:[6,0,0], ch:[8,0,0], hd:[16,0,0], ls:[-50,20,-20], le:98, rs:[-50,-20,20], re:98, lh:[-46,0,-14], lk:82, rh:[-46,0,14], rk:82 }),
+            grips: [[0.06, 0.26, -0.34]],
+            forces: [{"o": [-0.1, 0.28, -0.28], "d": [-0.24, 0, 0.12]}]
+          },
+          {
+            title: "Base Frontale & 2ème Main",
+            instruction: "Abaissez votre tête pour ancrer votre base et insérez la seconde main dans l'autre revers.",
+            cue: "Base tripodale inviolable contre les ponts d'Uke.",
+            tori: pose({ rp:[0,0.48,-0.02], rr:[24,180,0], sp:[22,0,0], ch:[20,0,0], hd:[8,0,0], ls:[-78,24,-14], le:84, rs:[-80,-24,14], re:86, lh:[-24,0,-36], lk:116, rh:[-24,0,36], rk:116 }),
+            uke:  pose({ rp:[0,0.14,0.02], rr:[-90,0,0], sp:[6,0,0], ch:[8,0,0], hd:[16,0,0], ls:[-60,20,-18], le:104, rs:[-60,-20,18], re:104, lh:[-46,0,-14], lk:82, rh:[-46,0,14], rk:82 }),
+            grips: [[-0.06, 0.26, -0.34]],
+            forces: []
+          },
+          {
+            title: "Rotation des Poignets",
+            instruction: "Pivotez les deux poignets vers vous comme des poignées de moto pour tendre le tissu.",
+            cue: "Éliminez tout jeu dans le col avant de comprimer.",
+            tori: pose({ rp:[0,0.46,-0.04], rr:[30,180,0], sp:[22,0,0], ch:[20,0,0], hd:[10,0,0], ls:[-84,30,-12], le:96, rs:[-84,-30,12], re:96, lh:[-24,0,-36], lk:116, rh:[-24,0,36], rk:116 }),
+            uke:  pose({ rp:[0,0.14,0.02], rr:[-90,0,0], sp:[6,0,0], ch:[8,0,0], hd:[18,0,0], ls:[-66,22,-16], le:108, rs:[-66,-22,16], re:108, lh:[-46,0,-14], lk:82, rh:[-46,0,14], rk:82 }),
+            grips: [[0, 0.28, -0.32]],
+            forces: [{"o": [0.12, 0.3, -0.3], "d": [-0.22, -0.12, 0.1]}]
+          },
+          {
+            title: "Compression Basse",
+            instruction: "Descendez votre poitrine en resserrant les coudes contre vos côtes jusqu'à la finition.",
+            cue: "Poids corporel + effet ciseau des avant-bras.",
+            tori: pose({ rp:[0,0.44,-0.06], rr:[34,180,0], sp:[20,0,0], ch:[20,0,0], hd:[12,0,0], ls:[-88,34,-10], le:104, rs:[-88,-34,10], re:104, lh:[-24,0,-36], lk:116, rh:[-24,0,36], rk:116 }),
+            uke:  pose({ rp:[0,0.14,0.02], rr:[-90,0,0], sp:[6,0,0], ch:[8,0,0], hd:[20,0,0], ls:[-70,24,-16], le:112, rs:[-70,-24,16], re:112, lh:[-46,0,-14], lk:82, rh:[-46,0,14], rk:82 }),
+            grips: [[0, 0.26, -0.34]],
+            forces: [{"o": [0, 0.48, -0.22], "d": [0, -0.32, 0]}]
+          }
+        ]
+      },
+
+      // --- CEINTURE VIOLETTE (6-7) ---
+      {
+        id: "omoplata",
+        name: "Omoplata (Clé d'Épaule par les Jambes)",
+        jp: "Ashi-Sankaku-Garami · Soumission",
+        belt: "purple", difficulty: 6, discipline: "both", category: "Soumissions",
+        startPos: "Garde Ouverte / Fermée", endPos: "Soumission d'Épaule Assise ou Sweep",
+        summary: "Isolez l'épaule d'Uke entre vos cuisses, aplatissez-le au sol en position parallèle, bloquez sa roulade avant et inclinez votre buste en diagonale.",
+        details: [
+          "Alignez-vous parallèlement à Uke (tête contre tête) pour briser totalement sa posture.",
+          "Ceinturez immédiatement sa hanche opposée pour verrouiller sa roulade avant.",
+          "Penchez le buste vers son oreille opposée en levant légèrement votre bassin."
+        ],
+        mistakes: [
+          "Laisser Uke faire une roulade avant par manque de contrôle des hanches.",
+          "Croiser les chevilles (facilite le redressement d'Uke).",
+          "Tirer vers l'arrière au lieu de progresser en avant."
+        ],
+        counters: ["Roulade avant", "Saut par-dessus les jambes"],
+        followUps: ["Omoplata Sweep → Side Control", "Triangle", "Monoplata"],
+        targetAnatomy: "Rotation interne forcée de l'articulation gléno-humérale",
+        recommendedCam: "overhead", duration: 4.8,
+        phases: [
+          {
+            title: "Isolation & Pivot Extérieur",
+            instruction: "Contrôlez le poignet d'Uke et passez votre jambe droite par-dessus son épaule.",
+            cue: "Pression descendante du mollet pour plaquer son épaule.",
+            tori: pose({ rp:[0.2,0.15,-0.2], rr:[-88,-38,0], sp:[14,0,0], ch:[14,0,0], hd:[18,0,0], ls:[-68,16,-20], le:76, rs:[-72,-20,20], re:80, lh:[-58,0,-28], lk:88, rh:[-92,0,26], rk:78 }),
+            uke:  pose({ rp:[-0.1,0.46,0.42], rr:[16,180,0], sp:[20,0,0], ch:[18,0,0], hd:[12,0,0], ls:[-76,18,-20], le:68, rs:[-46,-14,24], re:62, lh:[-24,0,-18], lk:114, rh:[-24,0,18], rk:114 }),
+            grips: [[0.04, 0.42, 0.16]],
+            forces: [{"o": [0.06, 0.54, 0.16], "d": [0, -0.36, 0]}]
+          },
+          {
+            title: "Aplatissement d'Uke",
+            instruction: "Basculez les jambes en sirène et reculez vos hanches pour aplatir Uke sur le ventre.",
+            cue: "Éloignez votre bassin de son épaule pour briser sa base.",
+            tori: pose({ rp:[0.46,0.18,-0.02], rr:[-76,-110,-24], sp:[18,0,0], ch:[16,0,0], hd:[14,0,0], ls:[-62,14,-24], le:60, rs:[-74,-22,20], re:70, lh:[-64,0,-28], lk:88, rh:[-78,0,22], rk:84 }),
+            uke:  pose({ rp:[-0.22,0.26,0.3], rr:[62,170,0], sp:[14,0,0], ch:[14,0,0], hd:[12,0,0], ls:[-84,20,-34], le:84, rs:[-48,-16,26], re:74, lh:[-34,0,-20], lk:96, rh:[-34,0,20], rk:96 }),
+            grips: [[-0.16, 0.3, 0.22]],
+            forces: [{"o": [0.34, 0.22, 0.02], "d": [0.34, 0, -0.12]}]
+          },
+          {
+            title: "Redressement & Blocage Roulade",
+            instruction: "Asseyez-vous en S-base et passez le bras droit par-dessus le dos d'Uke pour fixer sa hanche.",
+            cue: "Roulade défensive totalement neutralisée.",
+            tori: pose({ rp:[0.5,0.18,0.12], rr:[-6,-168,0], sp:[18,-10,0], ch:[16,-12,0], hd:[8,0,0], ls:[-50,16,-22], le:50, rs:[-78,-26,20], re:72, lh:[-82,0,-30], lk:74, rh:[-86,0,24], rk:68 }),
+            uke:  pose({ rp:[-0.24,0.16,0.26], rr:[84,174,0], sp:[10,0,0], ch:[8,0,0], hd:[10,0,0], ls:[-88,18,-48], le:88, rs:[-44,-18,28], re:78, lh:[-18,0,-16], lk:46, rh:[-18,0,16], rk:46 }),
+            grips: [[-0.18, 0.24, 0.22]],
+            forces: []
+          },
+          {
+            title: "Inclinaison Diagonale",
+            instruction: "Avancez le buste en diagonale vers l'oreille opposée d'Uke en soulevant légèrement vos hanches.",
+            cue: "Pression progressive et ultra-précise sur l'épaule.",
+            tori: pose({ rp:[0.46,0.24,0.02], rr:[14,-162,0], sp:[24,-14,0], ch:[22,-16,0], hd:[6,0,0], ls:[-54,18,-20], le:52, rs:[-82,-30,18], re:76, lh:[-74,0,-28], lk:74, rh:[-80,0,24], rk:68 }),
+            uke:  pose({ rp:[-0.24,0.15,0.26], rr:[88,174,0], sp:[8,0,0], ch:[8,0,0], hd:[12,-14,0], ls:[-96,16,-64], le:88, rs:[-42,-18,28], re:82, lh:[-14,0,-16], lk:36, rh:[-14,0,16], rk:36 }),
+            grips: [[0.08, 0.26, 0.08]],
+            forces: [{"o": [0.38, 0.44, 0.02], "d": [-0.36, 0.12, -0.26]}]
+          }
+        ]
+      },
+      {
+        id: "darce-choke",
+        name: "Étranglement D'Arce (Brabo Choke)",
+        jp: "Brabo-Jime · Soumission No-Gi",
+        belt: "purple", difficulty: 6, discipline: "noGi", category: "Soumissions",
+        startPos: "Demi-Garde Supérieure / Tortue", endPos: "Étranglement Bras-Tête",
+        summary: "Enfilez votre bras profondément sous l'aisselle et le cou d'Uke, verrouillez sur le biceps et basculez sur votre hanche pour fermer l'étau.",
+        details: [
+          "Enfilez le bras jusqu'à ce que votre poignet dépasse largement derrière la nuque.",
+          "Basculez sur votre hanche côté étrangleur pour aligner votre sternum sur l'épaule d'Uke.",
+          "Piégez une jambe d'Uke et comprimez en ouvrant la poitrine."
+        ],
+        mistakes: [
+          "Verrouiller trop tôt sur l'avant-bras au lieu du biceps.",
+          "Laisser Uke s'aplatir sur le dos sans contrôler ses jambes.",
+          "Tirer vers l'arrière au lieu de fermer l'angle."
+        ],
+        counters: ["Retirer le coude hors de l'axe", "Roulade défensive précoce"],
+        followUps: ["Anaconda Choke", "Japanese Necktie", "Montée"],
+        targetAnatomy: "Compression carotide + épaule adverse",
+        recommendedCam: "mat", duration: 4.6,
+        phases: [
+          {
+            title: "Enfilage Aisselle & Nuque",
+            instruction: "Profitez de l'underhook bas d'Uke pour glisser votre bras droit sous son aisselle puis sa nuque.",
+            cue: "Poids de poitrine lourd sur son épaule pour l'aplatir.",
+            tori: pose({ rp:[0.44,0.44,-0.24], rr:[36,-110,0], sp:[18,0,0], ch:[20,0,0], hd:[-10,0,0], ls:[-72,20,-20], le:72, rs:[-90,-30,18], re:84, lh:[-26,0,-22], lk:114, rh:[-26,0,22], rk:114 }),
+            uke:  pose({ rp:[-0.16,0.22,0.16], rr:[-76,18,-48], sp:[18,0,0], ch:[18,0,0], hd:[16,0,0], ls:[-72,18,-24], le:84, rs:[-52,-18,24], re:88, lh:[-64,0,-18], lk:96, rh:[-52,0,18], rk:88 }),
+            grips: [[0.02, 0.34, -0.02]],
+            forces: [{"o": [0.26, 0.38, -0.14], "d": [-0.38, -0.08, 0.16]}]
+          },
+          {
+            title: "Verrouillage Biceps",
+            instruction: "Attrapez votre propre biceps gauche et plaquez votre paume gauche sur le haut du dos d'Uke.",
+            cue: "Fermez hermétiquement le triangle de bras.",
+            tori: pose({ rp:[0.4,0.42,-0.18], rr:[40,-104,0], sp:[18,0,0], ch:[20,0,0], hd:[-8,0,0], ls:[-86,30,-16], le:102, rs:[-96,-36,16], re:108, lh:[-26,0,-22], lk:114, rh:[-26,0,22], rk:114 }),
+            uke:  pose({ rp:[-0.16,0.2,0.16], rr:[-78,16,-58], sp:[22,0,0], ch:[22,0,0], hd:[22,0,0], ls:[-82,22,-20], le:90, rs:[-48,-18,24], re:88, lh:[-64,0,-18], lk:96, rh:[-52,0,18], rk:88 }),
+            grips: [[-0.04, 0.34, 0.02]],
+            forces: []
+          },
+          {
+            title: "Bascule Hanche & Piège Jambe",
+            instruction: "Glissez sur votre hanche droite en enroulant la tête d'Uke et accrochez sa jambe.",
+            cue: "Empêche Uke de reculer pour dissiper la pression.",
+            tori: pose({ rp:[0.38,0.18,0.06], rr:[-84,-86,-62], sp:[16,0,0], ch:[18,0,0], hd:[14,0,0], ls:[-92,32,-16], le:112, rs:[-98,-40,14], re:116, lh:[-68,0,-22], lk:88, rh:[-52,0,18], rk:76 }),
+            uke:  pose({ rp:[-0.18,0.18,0.14], rr:[-82,14,-72], sp:[24,0,0], ch:[24,0,0], hd:[26,0,0], ls:[-88,26,-16], le:96, rs:[-46,-18,24], re:90, lh:[-64,0,-18], lk:96, rh:[-52,0,18], rk:88 }),
+            grips: [[0.02, 0.18, 0.44]],
+            forces: [{"o": [0.24, 0.26, 0.0], "d": [-0.3, -0.04, 0.16]}]
+          },
+          {
+            title: "Compression Thoracique",
+            instruction: "Gonflez le torse et rentrez les coudes pour pousser l'épaule d'Uke contre sa carotide.",
+            cue: "Fermeture totale sans épuisement des avant-bras.",
+            tori: pose({ rp:[0.36,0.18,0.08], rr:[-84,-80,-66], sp:[-4,0,0], ch:[-4,0,0], hd:[14,0,0], ls:[-96,38,-14], le:118, rs:[-102,-44,12], re:120, lh:[-64,0,-20], lk:86, rh:[-48,0,18], rk:74 }),
+            uke:  pose({ rp:[-0.18,0.16,0.14], rr:[-84,12,-76], sp:[28,0,0], ch:[28,0,0], hd:[30,0,0], ls:[-92,28,-14], le:100, rs:[-46,-18,24], re:90, lh:[-64,0,-18], lk:96, rh:[-52,0,18], rk:88 }),
+            grips: [[-0.04, 0.28, 0.02]],
+            forces: [{"o": [0.2, 0.28, 0.0], "d": [-0.28, 0, 0.12]}]
+          }
+        ]
+      },
+      {
+        id: "de-la-riva-back-take",
+        name: "Garde De La Riva → Prise de Dos",
+        jp: "De La Riva Ushiro · Garde & Transition",
+        belt: "purple", difficulty: 7, discipline: "both", category: "Gardes",
+        startPos: "Garde De La Riva", endPos: "Prise de Dos Complète",
+        summary: "Déséquilibrez un adversaire debout grâce au crochet De La Riva et au pied sur la hanche pour le faire tomber assis et grimper directement dans son dos.",
+        details: [
+          "Verrouillez la cheville avant d'Uke pour empêcher son genou de tourner vers l'extérieur.",
+          "Créez un Kuzushi arrière puissant pour faire tomber ses fesses au tatami.",
+          "Pivotez immédiatement autour de sa hanche en maintenant la connexion."
+        ],
+        mistakes: [
+          "Rester passif sur le dos sans pousser/tirer.",
+          "Laisser Uke s'installer en Headquarters.",
+          "Perdre le contact hanche-à-hanche à la montée."
+        ],
+        counters: ["Knee Cut Pass", "Leg Drag"],
+        followUps: ["Berimbolo", "Crab Ride", "Mata Leão"],
+        targetAnatomy: "Ligne de gravité postérieure & contrôle de hanche",
+        recommendedCam: "free", duration: 5.0,
+        phases: [
+          {
+            title: "Crochet De La Riva",
+            instruction: "Enroulez la jambe gauche autour de la jambe avant d'Uke, main à la cheville, pied droit sur la hanche.",
+            cue: "Rotation interne du genou d'Uke pour immobiliser sa base.",
+            tori: pose({ rp:[0.04,0.15,-0.34], rr:[-84,-14,-22], sp:[16,0,0], ch:[16,0,0], hd:[20,0,0], ls:[-68,14,-18], le:52, rs:[-76,-16,18], re:58, lh:[-74,0,-26], lk:84, rh:[-62,0,22], rk:64 }),
+            uke:  pose({ rp:[0,0.86,0.52], rr:[6,180,0], sp:[14,0,0], ch:[12,0,0], hd:[10,0,0], ls:[-42,12,-20], le:56, rs:[-42,-12,20], re:56, lh:[-20,0,-14], lk:26, rh:[-16,0,14], rk:22 }),
+            grips: [[0.14, 0.16, 0.34], [0.16, 0.44, 0.38]],
+            forces: [{"o": [-0.1, 0.7, 0.36], "d": [0, 0.08, 0.42]}]
+          },
+          {
+            title: "Déséquilibre Arrière",
+            instruction: "Poussez vivement sur la hanche tout en tirant la cheville pour faire chuter Uke sur les fesses.",
+            cue: "Couple de forces haut/bas irrésistible.",
+            tori: pose({ rp:[0.12,0.18,-0.24], rr:[-78,-22,-30], sp:[18,0,0], ch:[16,0,0], hd:[18,0,0], ls:[-72,16,-16], le:60, rs:[-80,-20,16], re:64, lh:[-78,0,-26], lk:84, rh:[-46,0,18], rk:32 }),
+            uke:  pose({ rp:[0,0.38,0.62], rr:[-26,180,0], sp:[16,0,0], ch:[14,0,0], hd:[16,0,0], ls:[-38,10,-28], le:50, rs:[-38,-10,28], re:50, lh:[-64,0,-18], lk:64, rh:[-56,0,20], rk:58 }),
+            grips: [[0, 0.42, 0.58]],
+            forces: [{"o": [0, 0.54, 0.58], "d": [0, -0.32, 0.3]}]
+          },
+          {
+            title: "Pivot autour de la Hanche",
+            instruction: "Tournez sur le flanc derrière les genoux d'Uke tout en contrôlant sa ceinture.",
+            cue: "Collez votre poitrine à son bassin pour empêcher sa remise en garde.",
+            tori: pose({ rp:[0.42,0.32,0.42], rr:[-18,-132,0], sp:[18,0,0], ch:[16,0,0], hd:[12,0,0], ls:[-70,20,-20], le:74, rs:[-76,-22,20], re:78, lh:[-62,0,-22], lk:90, rh:[-64,0,22], rk:92 }),
+            uke:  pose({ rp:[-0.08,0.16,0.36], rr:[-14,160,0], sp:[16,0,0], ch:[16,0,0], hd:[14,0,0], ls:[-46,16,-24], le:72, rs:[-46,-16,24], re:72, lh:[-78,0,-20], lk:64, rh:[-74,0,20], rk:62 }),
+            grips: [[0.02, 0.34, 0.44]],
+            forces: [{"o": [0.38, 0.36, 0.36], "d": [-0.24, 0.06, 0.36]}]
+          },
+          {
+            title: "Prise de Dos & Crochets",
+            instruction: "Verrouillez la ceinture de sécurité et insérez vos deux crochets.",
+            cue: "4 points en compétition + attaque directe du cou.",
+            tori: pose({ rp:[0,0.15,0.56], rr:[-8,180,0], sp:[8,0,0], ch:[10,0,0], hd:[8,12,-8], ls:[-64,28,-28], le:86, rs:[-82,-24,30], re:92, lh:[-86,0,-38], lk:56, rh:[-86,0,38], rk:56 }),
+            uke:  pose({ rp:[0,0.14,0.2], rr:[-4,180,0], sp:[12,0,0], ch:[12,0,0], hd:[14,0,0], ls:[-48,22,-20], le:104, rs:[-48,-22,20], re:104, lh:[-84,0,-16], lk:54, rh:[-84,0,16], rk:54 }),
+            grips: [[0, 0.48, 0.08]],
+            forces: []
+          }
+        ]
+      },
+
+      // --- CEINTURE MARRON (8-9) ---
+      {
+        id: "berimbolo",
+        name: "Berimbolo (Inversion DLR → Dos)",
+        jp: "Berimbolo · Inversion Avancée",
+        belt: "brown", difficulty: 8, discipline: "both", category: "Prise de Dos",
+        startPos: "Garde De La Riva", endPos: "Prise de Dos par Inversion",
+        summary: "L'inversion moderne par excellence : pivotez sur le haut des omoplates sous les hanches d'Uke pour émerger en Crab Ride puis dans son dos.",
+        details: [
+          "Roulez toujours sur le haut des épaules (jamais sur les cervicales).",
+          "Maintenez une prise ferme sur la ceinture/hanche d'Uke durant toute l'inversion.",
+          "Élevez le bassin d'Uke avec vos tibias (Crab Ride) pour bloquer toute fuite."
+        ],
+        mistakes: [
+          "S'inverser alors qu'Uke est encore debout.",
+          "Laisser trop d'espace entre vos hanches et celles d'Uke.",
+          "Exposer le pied libre à un Toe Hold."
+        ],
+        counters: ["Counter-Berimbolo", "Leg Drag", "Toe Hold"],
+        followUps: ["Crab Ride", "Twister Hook Back Take", "Leg Drag Pass"],
+        targetAnatomy: "Mobilité thoracique & levier pelvien inversé",
+        recommendedCam: "profile", duration: 5.2,
+        phases: [
+          {
+            title: "Chute & Saisie Ceinture",
+            instruction: "Faites asseoir Uke depuis la De La Riva et saisissez fermement sa ceinture/hanche.",
+            cue: "Soudez votre poignet à son centre de gravité.",
+            tori: pose({ rp:[0.08,0.16,-0.32], rr:[-84,-16,-28], sp:[18,0,0], ch:[16,0,0], hd:[20,0,0], ls:[-74,18,-18], le:62, rs:[-82,-20,18], re:66, lh:[-78,0,-26], lk:88, rh:[-62,0,22], rk:70 }),
+            uke:  pose({ rp:[0,0.18,0.48], rr:[-18,180,0], sp:[16,0,0], ch:[16,0,0], hd:[14,0,0], ls:[-44,14,-26], le:64, rs:[-44,-14,26], re:64, lh:[-74,0,-20], lk:66, rh:[-74,0,20], rk:66 }),
+            grips: [[0.04, 0.26, 0.4]],
+            forces: [{"o": [0.04, 0.28, 0.38], "d": [0, -0.12, -0.34]}]
+          },
+          {
+            title: "Inversion Granby 180°",
+            instruction: "Basculez sur le haut des épaules en élevant le bassin à la verticale pour tourner sous Uke.",
+            cue: "Menton rentré, rotation fluide sur les trapèzes.",
+            tori: pose({ rp:[0.44,0.58,-0.02], rr:[-156,-46,18], sp:[26,0,0], ch:[24,0,0], hd:[22,0,0], ls:[-74,18,-22], le:72, rs:[-78,-20,22], re:76, lh:[-96,0,-24], lk:86, rh:[-88,0,26], rk:80 }),
+            uke:  pose({ rp:[-0.16,0.18,0.4], rr:[-32,160,16], sp:[14,0,0], ch:[14,0,0], hd:[14,0,0], ls:[-46,16,-24], le:72, rs:[-46,-16,24], re:72, lh:[-76,0,-22], lk:72, rh:[-68,0,22], rk:66 }),
+            grips: [[0.4, 0.14, -0.1]],
+            forces: [{"o": [0.42, 0.58, 0.0], "d": [-0.24, 0.12, 0.4]}]
+          },
+          {
+            title: "Crab Ride & Élévation",
+            instruction: "Positionnez vos tibias derrière les genoux d'Uke et soulevez ses hanches du sol.",
+            cue: "Hanches suspendues = Uke totalement impuissant.",
+            tori: pose({ rp:[0.14,0.2,0.62], rr:[-42,166,-14], sp:[18,0,0], ch:[16,0,0], hd:[16,0,0], ls:[-72,20,-20], le:78, rs:[-72,-20,20], re:78, lh:[-92,0,-28], lk:84, rh:[-88,0,28], rk:82 }),
+            uke:  pose({ rp:[-0.04,0.28,0.22], rr:[-24,172,10], sp:[16,0,0], ch:[14,0,0], hd:[14,0,0], ls:[-46,18,-22], le:82, rs:[-46,-18,22], re:82, lh:[-76,0,-18], lk:74, rh:[-76,0,18], rk:74 }),
+            grips: [[0, 0.3, 0.28]],
+            forces: [{"o": [0, 0.28, 0.28], "d": [0, 0.32, -0.14]}]
+          },
+          {
+            title: "Émergence dans le Dos",
+            instruction: "Grimpez le long du dos, verrouillez le Seatbelt et insérez les deux crochets.",
+            cue: "Enchaînez immédiatement sur le Mata Leão ou Bow & Arrow.",
+            tori: pose({ rp:[0,0.15,0.56], rr:[-8,180,0], sp:[8,0,0], ch:[10,0,0], hd:[8,12,-8], ls:[-64,28,-28], le:86, rs:[-82,-24,30], re:92, lh:[-86,0,-38], lk:56, rh:[-86,0,38], rk:56 }),
+            uke:  pose({ rp:[0,0.14,0.2], rr:[-4,180,0], sp:[12,0,0], ch:[12,0,0], hd:[14,0,0], ls:[-48,22,-20], le:104, rs:[-48,-22,20], re:104, lh:[-84,0,-16], lk:54, rh:[-84,0,16], rk:54 }),
+            grips: [[0, 0.48, 0.08]],
+            forces: []
+          }
+        ]
+      },
+      {
+        id: "inside-heel-hook",
+        name: "Inside Heel Hook (Saddle / 411)",
+        jp: "Uchi-Ashi-Garami · Clé de Jambe No-Gi",
+        belt: "brown", difficulty: 9, discipline: "noGi", category: "Clés de Jambes",
+        startPos: "Saddle / Inside Sankaku (411)", endPos: "Clé de Talon Interne Contrôlée",
+        summary: "Immobilisez totalement la ligne du genou dans le triangle 411, exposez le talon dans le creux du poignet et appliquez une extension pelvienne progressive.",
+        details: [
+          "Bloquez la ligne du genou et la hanche d'Uke avant toute saisie du talon.",
+          "Calez les orteils dans votre aisselle, avant-bras tranchant sous le talon.",
+          "Pression lente et contrôlée par les hanches — sécurité absolue à l'entraînement."
+        ],
+        mistakes: [
+          "Laisser le genou d'Uke sortir de la ligne de hanche.",
+          "Tirer brusquement avec les bras.",
+          "Ne pas pincer les genoux autour de la cuisse."
+        ],
+        counters: ["Heel Slip (cacher le talon)", "Extraire la ligne de genou + Backstep"],
+        followUps: ["Outside Heel Hook", "Toe Hold", "Leg Drag Pass"],
+        targetAnatomy: "Rotation tibiale & ligaments du genou",
+        recommendedCam: "grips", duration: 4.6,
+        phases: [
+          {
+            title: "Triangle 411 (Saddle)",
+            instruction: "Verrouillez le triangle Inside Sankaku autour de la cuisse droite d'Uke.",
+            cue: "La ligne de genou d'Uke est totalement immobilisée au-dessus de votre bassin.",
+            tori: pose({ rp:[0.34,0.16,0.26], rr:[-80,-52,-34], sp:[16,0,0], ch:[14,0,0], hd:[16,0,0], ls:[-60,22,-18], le:84, rs:[-64,-20,20], re:80, lh:[-74,0,-22], lk:96, rh:[-66,0,24], rk:90 }),
+            uke:  pose({ rp:[-0.44,0.18,-0.18], rr:[-46,48,18], sp:[18,0,0], ch:[16,0,0], hd:[14,0,0], ls:[-42,16,-24], le:68, rs:[-42,-16,24], re:68, lh:[-66,0,-28], lk:74, rh:[-52,0,12], rk:18 }),
+            grips: [[0.02, 0.24, 0.06]],
+            forces: [{"o": [0.14, 0.28, 0.14], "d": [-0.22, -0.06, -0.18]}]
+          },
+          {
+            title: "Exposition du Talon",
+            instruction: "Piégez les orteils dans votre aisselle et glissez votre poignet tranchant sous le talon.",
+            cue: "Cheville verrouillée en flexion plantaire.",
+            tori: pose({ rp:[0.36,0.16,0.26], rr:[-82,-60,-46], sp:[14,8,0], ch:[14,10,0], hd:[14,0,0], ls:[-72,28,-16], le:96, rs:[-72,-28,16], re:96, lh:[-76,0,-20], lk:98, rh:[-68,0,22], rk:92 }),
+            uke:  pose({ rp:[-0.46,0.16,-0.18], rr:[-50,46,24], sp:[18,0,0], ch:[16,0,0], hd:[14,0,0], ls:[-42,16,-24], le:68, rs:[-42,-16,24], re:68, lh:[-68,0,-28], lk:76, rh:[-54,0,10], rk:16 }),
+            grips: [[0.22, 0.26, 0.14]],
+            forces: [{"o": [0.2, 0.24, 0.12], "d": [0.16, 0.22, 0.14]}]
+          },
+          {
+            title: "Grip Gable & Connexion",
+            instruction: "Fermez paume contre paume devant la poitrine, coudes collés aux côtes.",
+            cue: "Zéro jeu mécanique entre votre buste et la cheville d'Uke.",
+            tori: pose({ rp:[0.38,0.16,0.26], rr:[-84,-66,-54], sp:[10,12,0], ch:[10,14,0], hd:[12,0,0], ls:[-76,32,-14], le:102, rs:[-76,-32,14], re:102, lh:[-78,0,-18], lk:100, rh:[-70,0,20], rk:94 }),
+            uke:  pose({ rp:[-0.46,0.16,-0.18], rr:[-54,44,28], sp:[18,0,0], ch:[16,0,0], hd:[16,0,0], ls:[-42,16,-24], le:68, rs:[-42,-16,24], re:68, lh:[-68,0,-28], lk:76, rh:[-56,0,8], rk:20 }),
+            grips: [[0.24, 0.28, 0.16]],
+            forces: []
+          },
+          {
+            title: "Pontage Contrôlé",
+            instruction: "Poussez doucement vos hanches vers son genou en tournant légèrement vos épaules.",
+            cue: "Arrêt immédiat dès le signal d'abandon.",
+            tori: pose({ rp:[0.4,0.24,0.28], rr:[-76,-72,-60], sp:[-8,16,0], ch:[-8,18,0], hd:[10,0,0], ls:[-78,34,-12], le:106, rs:[-78,-34,12], re:106, lh:[-68,0,-16], lk:94, rh:[-64,0,18], rk:90 }),
+            uke:  pose({ rp:[-0.46,0.16,-0.18], rr:[-56,42,32], sp:[20,0,0], ch:[18,0,0], hd:[18,0,0], ls:[-42,16,-24], le:68, rs:[-42,-16,24], re:68, lh:[-68,0,-28], lk:76, rh:[-58,0,6], rk:24 }),
+            grips: [[0.04, 0.24, 0.06]],
+            forces: [{"o": [0.24, 0.22, 0.18], "d": [-0.28, 0.2, -0.14]}, {"o": [0.28, 0.28, 0.16], "d": [0.18, 0.2, 0.12]}]
+          }
+        ]
+      },
+
+      // --- CEINTURE NOIRE (9-10) ---
+      {
+        id: "flying-armbar",
+        name: "Flying Armbar (Clé de Bras Sautée)",
+        jp: "Tobi-Juji-Gatame · Soumission Élite",
+        belt: "black", difficulty: 10, discipline: "both", category: "Soumissions",
+        startPos: "Debout (Col/Nuque & Triceps)", endPos: "Clé de Bras Verrouillée au Sol",
+        summary: "Le geste spectaculaire par excellence : casser la posture debout, sauter en ciseau horizontal haut sur le buste et verrouiller le coude en plein vol.",
+        details: [
+          "Chargez impérativement le poids d'Uke vers l'avant avant de quitter le sol.",
+          "Tibia droit haut sur la poitrine, jambe gauche fouettant par-dessus la nuque.",
+          "Genoux pincés en plein vol pour accompagner la chute en sécurité."
+        ],
+        mistakes: [
+          "Sauter sur un adversaire droit (risque de slam).",
+          "Relâcher le triceps pendant le saut.",
+          "Ouvrir les jambes à l'atterrissage."
+        ],
+        counters: ["Posture explosive + retrait du coude", "Stack Pass direct"],
+        followUps: ["Armbar au sol", "Triangle à l'atterrissage", "Omoplata"],
+        targetAnatomy: "Coude + transfert d'inertie aérien",
+        recommendedCam: "profile", duration: 4.5,
+        phases: [
+          {
+            title: "Casse de Posture Debout",
+            instruction: "Saisissez nuque/col et triceps droit, puis tirez Uke vers le bas pour charger ses orteils.",
+            cue: "Poids sur l'avant-pied : Uke ne peut plus reculer.",
+            tori: pose({ rp:[0,0.86,-0.4], rr:[10,0,0], sp:[14,0,0], ch:[14,0,0], hd:[-6,0,0], ls:[-68,14,-18], le:60, rs:[-74,-16,18], re:64, lh:[-20,0,-10], lk:26, rh:[-16,0,12], rk:22 }),
+            uke:  pose({ rp:[0,0.86,0.38], rr:[14,180,0], sp:[18,0,0], ch:[16,0,0], hd:[10,0,0], ls:[-70,18,-16], le:48, rs:[-52,-12,18], re:58, lh:[-22,0,-12], lk:28, rh:[-22,0,12], rk:28 }),
+            grips: [[0.04, 1.28, 0.24], [-0.14, 1.12, 0.1]],
+            forces: [{"o": [0, 1.26, 0.2], "d": [0, -0.32, -0.24]}]
+          },
+          {
+            title: "Décollage & Pivot Aérien",
+            instruction: "Sautez haut en pivotant à l'horizontale : tibia sur la poitrine et jambe gauche sur la nuque.",
+            cue: "Hanches à hauteur d'épaule d'Uke pour maximiser le bras de levier.",
+            tori: pose({ rp:[0.42,0.96,-0.02], rr:[-70,-78,12], sp:[16,0,0], ch:[16,0,0], hd:[16,0,0], ls:[-78,18,-16], le:84, rs:[-78,-18,16], re:84, lh:[-94,0,-16], lk:64, rh:[-86,0,18], rk:76 }),
+            uke:  pose({ rp:[-0.16,0.82,0.3], rr:[22,180,0], sp:[24,0,0], ch:[22,0,0], hd:[14,0,0], ls:[-86,12,-10], le:20, rs:[-48,-12,22], re:64, lh:[-30,0,-14], lk:40, rh:[-30,0,14], rk:40 }),
+            grips: [[-0.08, 1.22, 0.18]],
+            forces: [{"o": [0.28, 0.74, -0.16], "d": [0.18, 0.42, 0.24]}]
+          },
+          {
+            title: "Chute en Ciseau",
+            instruction: "Serrez les genoux en plein vol pour entraîner Uke au sol avec le poids de vos jambes.",
+            cue: "Dos arrondi pour amortir l'atterrissage en souplesse.",
+            tori: pose({ rp:[0.42,0.38,0.08], rr:[-84,-86,0], sp:[12,0,0], ch:[12,0,0], hd:[16,0,0], ls:[-74,16,-14], le:92, rs:[-74,-16,14], re:92, lh:[-88,0,-12], lk:74, rh:[-92,0,14], rk:72 }),
+            uke:  pose({ rp:[-0.24,0.48,0.26], rr:[32,180,0], sp:[24,0,0], ch:[22,0,0], hd:[16,0,0], ls:[-92,8,-8], le:10, rs:[-42,-12,26], re:64, lh:[-36,0,-18], lk:84, rh:[-36,0,18], rk:84 }),
+            grips: [],
+            forces: [{"o": [-0.1, 0.68, 0.2], "d": [0, -0.44, 0]}]
+          },
+          {
+            title: "Verrouillage Final au Sol",
+            instruction: "Atterrissez genoux serrés, pouce d'Uke vers le ciel, et élevez les hanches.",
+            cue: "Transition fluide sans perte de contrôle au contact du tatami.",
+            tori: pose({ rp:[0.4,0.26,0.1], rr:[-78,-90,0], sp:[-10,0,0], ch:[-8,0,0], hd:[12,0,0], ls:[-68,14,-12], le:98, rs:[-68,-14,12], re:98, lh:[-74,0,-10], lk:70, rh:[-82,0,12], rk:68 }),
+            uke:  pose({ rp:[-0.26,0.18,0.24], rr:[-78,166,22], sp:[18,0,0], ch:[18,0,0], hd:[16,0,0], ls:[-98,6,-6], le:4, rs:[-42,-14,26], re:66, lh:[-56,0,-20], lk:88, rh:[-56,0,20], rk:88 }),
+            grips: [[0.26, 0.44, 0.12]],
+            forces: [{"o": [0.24, 0.24, 0.1], "d": [0, 0.4, 0]}]
+          }
+        ]
+      },
+      {
+        id: "matrix-back-take",
+        name: "Matrix Back Take (K-Guard → Dos)",
+        jp: "Matrix Ushiro · Système Moderne",
+        belt: "black", difficulty: 10, discipline: "both", category: "Prise de Dos",
+        startPos: "Garde Ouverte / K-Guard", endPos: "Prise de Dos Complète",
+        summary: "Transition élite moderne : entrez sous la cuisse en K-Guard, insérez le crochet Matrix dans le creux poplité et pivotez directement dans le dos.",
+        details: [
+          "Coupez à 90° en K-Guard pour passer la tête sous la cuisse d'Uke.",
+          "Insérez le pied Matrix actif derrière le genou avant d'Uke.",
+          "Tendez la jambe de levier tout en tirant la hanche lointaine dans votre giron."
+        ],
+        mistakes: [
+          "Laisser Uke écraser votre genou supérieur.",
+          "Oublier de contrôler la jambe ou hanche lointaine.",
+          "Relâcher la pression du crochet Matrix."
+        ],
+        counters: ["Backstep vers Saddle", "Dégagement du pied avant rotation"],
+        followUps: ["Backside 50/50 Heel Hook", "Mata Leão", "Bow & Arrow"],
+        targetAnatomy: "Rotation pelvienne par levier poplité",
+        recommendedCam: "overhead", duration: 5.0,
+        phases: [
+          {
+            title: "Entrée K-Guard",
+            instruction: "Enroulez votre bras droit sous la jambe avant d'Uke et verrouillez votre genou devant son buste.",
+            cue: "Angle perpendiculaire sous son centre de gravité.",
+            tori: pose({ rp:[0.26,0.16,-0.24], rr:[-86,-46,-28], sp:[16,0,0], ch:[16,0,0], hd:[18,0,0], ls:[-70,18,-18], le:72, rs:[-86,-22,16], re:82, lh:[-76,0,-26], lk:86, rh:[-96,0,20], rk:96 }),
+            uke:  pose({ rp:[-0.1,0.84,0.44], rr:[10,180,0], sp:[16,0,0], ch:[14,0,0], hd:[10,0,0], ls:[-44,12,-20], le:58, rs:[-44,-12,20], re:58, lh:[-26,0,-14], lk:34, rh:[-20,0,14], rk:26 }),
+            grips: [[0.04, 0.46, 0.24]],
+            forces: [{"o": [0.2, 0.22, -0.16], "d": [0.26, 0, 0.34]}]
+          },
+          {
+            title: "Crochet Matrix Poplité",
+            instruction: "Glissez votre pied gauche derrière le genou d'Uke et saisissez sa hanche lointaine.",
+            cue: "L'extension du crochet Matrix fait effondrer sa base.",
+            tori: pose({ rp:[0.46,0.2,0.16], rr:[-84,-108,-42], sp:[18,0,0], ch:[16,0,0], hd:[16,0,0], ls:[-78,22,-16], le:76, rs:[-82,-24,16], re:80, lh:[-92,0,-20], lk:78, rh:[-72,0,22], rk:84 }),
+            uke:  pose({ rp:[-0.16,0.56,0.36], rr:[-14,158,14], sp:[18,0,0], ch:[16,0,0], hd:[14,0,0], ls:[-46,14,-24], le:64, rs:[-46,-14,24], re:64, lh:[-52,0,-18], lk:68, rh:[-44,0,18], rk:60 }),
+            grips: [[0.02, 0.36, 0.26]],
+            forces: [{"o": [0.22, 0.34, 0.2], "d": [-0.4, 0.08, 0.14]}]
+          },
+          {
+            title: "Exposition du Dos",
+            instruction: "Tirez les hanches d'Uke entre vos genoux pendant que le levier Matrix le fait pivoter.",
+            cue: "Son dos s'ouvre intégralement face à votre poitrine.",
+            tori: pose({ rp:[0.2,0.24,0.56], rr:[-48,-168,-14], sp:[18,0,0], ch:[16,0,0], hd:[14,0,0], ls:[-72,20,-18], le:78, rs:[-74,-22,18], re:80, lh:[-84,0,-26], lk:82, rh:[-82,0,26], rk:84 }),
+            uke:  pose({ rp:[-0.08,0.22,0.2], rr:[-18,170,0], sp:[18,0,0], ch:[16,0,0], hd:[14,0,0], ls:[-46,18,-22], le:84, rs:[-46,-18,22], re:84, lh:[-76,0,-20], lk:70, rh:[-76,0,20], rk:70 }),
+            grips: [[0.0, 0.32, 0.28]],
+            forces: [{"o": [0.04, 0.34, 0.28], "d": [0, 0.06, 0.34]}]
+          },
+          {
+            title: "Back Control Complet",
+            instruction: "Fermez la ceinture de sécurité et verrouillez vos deux crochets pour contrôler le dos.",
+            cue: "Transition fluide vers le Mata Leão.",
+            tori: pose({ rp:[0,0.15,0.56], rr:[-8,180,0], sp:[8,0,0], ch:[10,0,0], hd:[8,12,-8], ls:[-64,28,-28], le:86, rs:[-82,-24,30], re:92, lh:[-86,0,-38], lk:56, rh:[-86,0,38], rk:56 }),
+            uke:  pose({ rp:[0,0.14,0.2], rr:[-4,180,0], sp:[12,0,0], ch:[12,0,0], hd:[14,0,0], ls:[-48,22,-20], le:104, rs:[-48,-22,20], re:104, lh:[-84,0,-16], lk:54, rh:[-84,0,16], rk:54 }),
+            grips: [[0, 0.48, 0.08]],
+            forces: []
+          }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 2. MATH & POSE INTERPOLATION UTILITIES
+    // =========================================================================
+    const DEG = Math.PI / 180;
+
+    function lerpAngle(a, b, t) {
+      let d = ((b - a) % 360 + 540) % 360 - 180;
+      return a + d * t;
+    }
+    function lerp3(a, b, t) {
+      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    }
+    function lerpAng3(a, b, t) {
+      return [lerpAngle(a[0], b[0], t), lerpAngle(a[1], b[1], t), lerpAngle(a[2], b[2], t)];
+    }
+    function interpPose(a, b, rawT) {
+      const c = Math.max(0, Math.min(1, rawT));
+      const t = c * c * (3 - 2 * c);
+      return {
+        rp: lerp3(a.rp, b.rp, t),
+        rr: lerpAng3(a.rr, b.rr, t),
+        sp: lerpAng3(a.sp, b.sp, t),
+        ch: lerpAng3(a.ch, b.ch, t),
+        hd: lerpAng3(a.hd, b.hd, t),
+        ls: lerpAng3(a.ls, b.ls, t), le: lerpAngle(a.le, b.le, t),
+        rs: lerpAng3(a.rs, b.rs, t), re: lerpAngle(a.re, b.re, t),
+        lh: lerpAng3(a.lh, b.lh, t), lk: lerpAngle(a.lk, b.lk, t), la: lerpAngle(a.la, b.la, t),
+        rh: lerpAng3(a.rh, b.rh, t), rk: lerpAngle(a.rk, b.rk, t), ra: lerpAngle(a.ra, b.ra, t)
+      };
+    }
+    function mirrorPose(p) {
+      const f = v => [v[0], -v[1], -v[2]];
+      return {
+        rp: [-p.rp[0], p.rp[1], p.rp[2]],
+        rr: f(p.rr), sp: f(p.sp), ch: f(p.ch), hd: f(p.hd),
+        ls: f(p.rs), le: p.re,
+        rs: f(p.ls), re: p.le,
+        lh: f(p.rh), lk: p.rk, la: p.ra,
+        rh: f(p.lh), rk: p.lk, ra: p.la
+      };
+    }
+
+    // Minimal 4x4 column-major matrix library
+    const M4 = {
+      ident() {
+        const m = new Float32Array(16);
+        m[0] = m[5] = m[10] = m[15] = 1;
+        return m;
+      },
+      mul(a, b) {
+        const o = new Float32Array(16);
+        for (let c = 0; c < 4; c++) {
+          for (let r = 0; r < 4; r++) {
+            o[c * 4 + r] =
+              a[0 * 4 + r] * b[c * 4 + 0] +
+              a[1 * 4 + r] * b[c * 4 + 1] +
+              a[2 * 4 + r] * b[c * 4 + 2] +
+              a[3 * 4 + r] * b[c * 4 + 3];
+          }
+        }
+        return o;
+      },
+      translate(x, y, z) {
+        const m = M4.ident();
+        m[12] = x; m[13] = y; m[14] = z;
+        return m;
+      },
+      scale(x, y, z) {
+        const m = M4.ident();
+        m[0] = x; m[5] = y; m[10] = z;
+        return m;
+      },
+      rotX(rad) {
+        const m = M4.ident(), c = Math.cos(rad), s = Math.sin(rad);
+        m[5] = c; m[6] = s; m[9] = -s; m[10] = c;
+        return m;
+      },
+      rotY(rad) {
+        const m = M4.ident(), c = Math.cos(rad), s = Math.sin(rad);
+        m[0] = c; m[2] = -s; m[8] = s; m[10] = c;
+        return m;
+      },
+      rotZ(rad) {
+        const m = M4.ident(), c = Math.cos(rad), s = Math.sin(rad);
+        m[0] = c; m[1] = s; m[4] = -s; m[5] = c;
+        return m;
+      },
+      eulerYXZ(deg3) {
+        return M4.mul(M4.rotY(deg3[1] * DEG), M4.mul(M4.rotX(deg3[0] * DEG), M4.rotZ(deg3[2] * DEG)));
+      },
+      perspective(fovDeg, aspect, near, far) {
+        const f = 1 / Math.tan((fovDeg * DEG) / 2);
+        const nf = 1 / (near - far);
+        const m = new Float32Array(16);
+        m[0] = f / aspect;
+        m[5] = f;
+        m[10] = (far + near) * nf;
+        m[11] = -1;
+        m[14] = 2 * far * near * nf;
+        return m;
+      },
+      lookAt(eye, target, up) {
+        let zx = eye[0] - target[0], zy = eye[1] - target[1], zz = eye[2] - target[2];
+        let zl = Math.hypot(zx, zy, zz) || 1;
+        zx /= zl; zy /= zl; zz /= zl;
+
+        let xx = up[1] * zz - up[2] * zy;
+        let xy = up[2] * zx - up[0] * zz;
+        let xz = up[0] * zy - up[1] * zx;
+        let xl = Math.hypot(xx, xy, xz) || 1;
+        xx /= xl; xy /= xl; xz /= xl;
+
+        const yx = zy * xz - zz * xy;
+        const yy = zz * xx - zx * xz;
+        const yz = zx * xy - zy * xx;
+
+        const m = new Float32Array(16);
+        m[0] = xx; m[1] = yx; m[2] = zx; m[3] = 0;
+        m[4] = xy; m[5] = yy; m[6] = zy; m[7] = 0;
+        m[8] = xz; m[9] = yz; m[10] = zz; m[11] = 0;
+        m[12] = -(xx * eye[0] + xy * eye[1] + xz * eye[2]);
+        m[13] = -(yx * eye[0] + yy * eye[1] + yz * eye[2]);
+        m[14] = -(zx * eye[0] + zy * eye[1] + zz * eye[2]);
+        m[15] = 1;
+        return m;
+      },
+      alignYTo(dir) {
+        const len = Math.hypot(dir[0], dir[1], dir[2]) || 1;
+        const uy = [dir[0] / len, dir[1] / len, dir[2] / len];
+        const ref = Math.abs(uy[1]) < 0.95 ? [0, 1, 0] : [1, 0, 0];
+        let ux = [
+          ref[1] * uy[2] - ref[2] * uy[1],
+          ref[2] * uy[0] - ref[0] * uy[2],
+          ref[0] * uy[1] - ref[1] * uy[0]
+        ];
+        const uxl = Math.hypot(ux[0], ux[1], ux[2]) || 1;
+        ux = [ux[0] / uxl, ux[1] / uxl, ux[2] / uxl];
+        const uz = [
+          uy[1] * ux[2] - uy[2] * ux[1],
+          uy[2] * ux[0] - uy[0] * ux[2],
+          uy[0] * ux[1] - uy[1] * ux[0]
+        ];
+        const m = M4.ident();
+        m[0] = ux[0]; m[1] = ux[1]; m[2] = ux[2];
+        m[4] = uy[0]; m[5] = uy[1]; m[6] = uy[2];
+        m[8] = uz[0]; m[9] = uz[1]; m[10] = uz[2];
+        return m;
+      }
+    };
+
+
+    // =========================================================================
+    // 2B. REAL-TIME 3D ANTI-CLIPPING PHYSICS & GROUND CONTACT SOLVER (60-120Hz)
+    // =========================================================================
+    const RAD = 180 / Math.PI;
+    function vSub(a, b) { return [a[0]-b[0], a[1]-b[1], a[2]-b[2]]; }
+    function vAdd(a, b) { return [a[0]+b[0], a[1]+b[1], a[2]+b[2]]; }
+    function vMul(a, s) { return [a[0]*s, a[1]*s, a[2]*s]; }
+    function vDot(a, b) { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2]; }
+    function vCross(a, b) { return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]; }
+    function vLen(a) { return Math.hypot(a[0], a[1], a[2]); }
+    function vNorm(a) { const l = vLen(a); return l > 1e-6 ? [a[0]/l, a[1]/l, a[2]/l] : [0, 1, 0]; }
+    function mCol(m, idx) { return [m[idx*4], m[idx*4+1], m[idx*4+2]]; }
+    function tPt(m, p) {
+      return [
+        m[0]*p[0] + m[4]*p[1] + m[8]*p[2] + m[12],
+        m[1]*p[0] + m[5]*p[1] + m[9]*p[2] + m[13],
+        m[2]*p[0] + m[6]*p[1] + m[10]*p[2] + m[14]
+      ];
+    }
+    function clamp(x, lo, hi) { return x < lo ? lo : (x > hi ? hi : x); }
+
+    function segSegClosest(p1, q1, p2, q2) {
+      const d1 = vSub(q1, p1), d2 = vSub(q2, p2), r = vSub(p1, p2);
+      const a = vDot(d1, d1), e = vDot(d2, d2), f = vDot(d2, r);
+      const EPS = 1e-8;
+      let s = 0, t = 0;
+      if (a <= EPS && e <= EPS) return [p1, p2, vLen(vSub(p1, p2))];
+      if (a <= EPS) {
+        t = clamp(f / e, 0, 1);
+      } else {
+        const c = vDot(d1, r);
+        if (e <= EPS) {
+          s = clamp(-c / a, 0, 1);
+        } else {
+          const b = vDot(d1, d2);
+          const denom = a * e - b * b;
+          s = denom !== 0 ? clamp((b * f - c * e) / denom, 0, 1) : 0;
+          t = (b * s + f) / e;
+          if (t < 0) { t = 0; s = clamp(-c / a, 0, 1); }
+          else if (t > 1) { t = 1; s = clamp((b - c) / a, 0, 1); }
+        }
+      }
+      const c1 = vAdd(p1, vMul(d1, s)), c2 = vAdd(p2, vMul(d2, t));
+      return [c1, c2, vLen(vSub(c1, c2))];
+    }
+
+    function clonePose(p) {
+      return {
+        rp: [p.rp[0], p.rp[1], p.rp[2]], rr: [p.rr[0], p.rr[1], p.rr[2]],
+        sp: [p.sp[0], p.sp[1], p.sp[2]], ch: [p.ch[0], p.ch[1], p.ch[2]], hd: [p.hd[0], p.hd[1], p.hd[2]],
+        ls: [p.ls[0], p.ls[1], p.ls[2]], le: p.le,
+        rs: [p.rs[0], p.rs[1], p.rs[2]], re: p.re,
+        lh: [p.lh[0], p.lh[1], p.lh[2]], lk: p.lk, la: p.la || 0,
+        rh: [p.rh[0], p.rh[1], p.rh[2]], rk: p.rk, ra: p.ra || 0
+      };
+    }
+
+    function buildPhysicsCapsules(p) {
+      const mPelvis = M4.mul(M4.translate(p.rp[0], p.rp[1], p.rp[2]), M4.eulerYXZ(p.rr));
+      const mSpine  = M4.mul(mPelvis, M4.mul(M4.translate(0, 0.09, 0), M4.eulerYXZ(p.sp)));
+      const mChest  = M4.mul(mSpine,  M4.mul(M4.translate(0, 0.19, 0), M4.eulerYXZ(p.ch)));
+      const mHead   = M4.mul(mChest,  M4.mul(M4.translate(0, 0.265, 0), M4.eulerYXZ(p.hd)));
+
+      const caps = [
+        { a: tPt(mPelvis, [-0.06, 0, 0]), b: tPt(mPelvis, [0.06, 0, 0]), r: 0.105, core: true },
+        { a: tPt(mSpine,  [0, 0.04, 0]),  b: tPt(mChest,  [0, 0.20, 0]), r: 0.125, core: true },
+        { a: tPt(mHead,   [0, 0.13, 0.01]), b: tPt(mHead, [0, 0.18, 0.01]), r: 0.098, core: true }
+      ];
+
+      const armDefs = [[-1, "ls", "le"], [1, "rs", "re"]];
+      for (const [side, sk, ek] of armDefs) {
+        const mPar = M4.mul(mChest, M4.translate(side * 0.205, 0.21, 0));
+        const mY   = M4.mul(mPar, M4.rotY(p[sk][1] * DEG));
+        const mYX  = M4.mul(mY,   M4.rotX(p[sk][0] * DEG));
+        const mSh  = M4.mul(mYX,  M4.rotZ(p[sk][2] * DEG));
+        const mEl  = M4.mul(mSh,  M4.mul(M4.translate(0, -0.275, 0), M4.rotX(-p[ek] * DEG)));
+        const pSh = tPt(mSh, [0, 0, 0]), pEl = tPt(mEl, [0, 0, 0]), pHa = tPt(mEl, [0, -0.265, 0.01]);
+        const ax = [mCol(mY, 0), mCol(mPar, 1), mCol(mYX, 2)];
+        const axEl = vMul(mCol(mSh, 0), -1);
+        caps.push({ a: pSh, b: pEl, r: 0.054, jk: sk, pivot: pSh, ax });
+        caps.push({ a: pEl, b: pHa, r: 0.044, jk: sk, ek, pivot: pSh, elPt: pEl, ax, axEl, elMin: 6, elMax: 142 });
+      }
+
+      const legDefs = [[-1, "lh", "lk", "la"], [1, "rh", "rk", "ra"]];
+      for (const [side, hk, kk, ak] of legDefs) {
+        const mPar = M4.mul(mPelvis, M4.translate(side * 0.102, -0.045, 0));
+        const mY   = M4.mul(mPar, M4.rotY(p[hk][1] * DEG));
+        const mYX  = M4.mul(mY,   M4.rotX(p[hk][0] * DEG));
+        const mHip = M4.mul(mYX,  M4.rotZ(p[hk][2] * DEG));
+        const mKne = M4.mul(mHip, M4.mul(M4.translate(0, -0.405, 0), M4.rotX(p[kk] * DEG)));
+        const mAnk = M4.mul(mKne, M4.mul(M4.translate(0, -0.39, 0), M4.rotX((p[ak] || 0) * DEG)));
+        const pHi = tPt(mHip, [0, 0, 0]), pKn = tPt(mKne, [0, 0, 0]), pAn = tPt(mAnk, [0, 0, 0]), pFt = tPt(mAnk, [0, -0.02, 0.08]);
+        const ax = [mCol(mY, 0), mCol(mPar, 1), mCol(mYX, 2)];
+        const axKn = mCol(mHip, 0);
+        caps.push({ a: pHi, b: pKn, r: 0.076, jk: hk, pivot: pHi, ax });
+        caps.push({ a: pKn, b: pAn, r: 0.056, jk: hk, ek: kk, pivot: pHi, elPt: pKn, ax, axEl: axKn, elMin: 6, elMax: 138 });
+        caps.push({ a: pAn, b: pFt, r: 0.036, jk: hk, ek: kk, pivot: pHi, elPt: pKn, ax, axEl: axKn, elMin: 6, elMax: 138 });
+      }
+      return caps;
+    }
+
+    function applyCoreGround(p) {
+      const caps = buildPhysicsCapsules(p);
+      let minY = 99;
+      for (let i = 0; i < 3; i++) {
+        const y = Math.min(caps[i].a[1], caps[i].b[1]) - caps[i].r;
+        if (y < minY) minY = y;
+      }
+      if (minY < 0) p.rp[1] += (-minY + 0.002);
+    }
+
+    function resolveGrapplingPhysics(toriIn, ukeIn) {
+      const tori = clonePose(toriIn);
+      const uke  = clonePose(ukeIn);
+      const MARGIN = 0.006;
+
+      applyCoreGround(tori);
+      applyCoreGround(uke);
+
+      // Pass 1: Core-vs-Core rigid separation (zero torso/head/pelvis interpenetration)
+      for (let it = 0; it < 6; it++) {
+        const tc = buildPhysicsCapsules(tori);
+        const uc = buildPhysicsCapsules(uke);
+        let maxPen = 0;
+        for (let i = 0; i < 3; i++) {
+          for (let j = 0; j < 3; j++) {
+            const [c1, c2, dist] = segSegClosest(tc[i].a, tc[i].b, uc[j].a, uc[j].b);
+            const pen = (tc[i].r + uc[j].r + MARGIN) - dist;
+            if (pen > 0) {
+              if (pen > maxPen) maxPen = pen;
+              const diff = vSub(c1, c2);
+              const n = vLen(diff) > 1e-5 ? vNorm(diff) : [0, 1, 0];
+              const wT = tori.rp[1] > uke.rp[1] + 0.08 ? 0.8 : (uke.rp[1] > tori.rp[1] + 0.08 ? 0.2 : 0.5);
+              const wU = 1 - wT;
+              for (let k = 0; k < 3; k++) {
+                tori.rp[k] += n[k] * pen * wT;
+                uke.rp[k]  -= n[k] * pen * wU;
+              }
+            }
+          }
+        }
+        applyCoreGround(tori);
+        applyCoreGround(uke);
+        if (maxPen < 0.001) break;
+      }
+
+      // Pass 2: Exact Damped Least-Squares Limb IK (arms & legs glide smoothly around partner & above mat)
+      const damp = 0.012;
+      for (let it = 0; it < 12; it++) {
+        const tc = buildPhysicsCapsules(tori);
+        const uc = buildPhysicsCapsules(uke);
+        let worst = 0;
+
+        const pairs = [[tori, tc, uc], [uke, uc, tc]];
+        for (const [poseA, capsA, capsB] of pairs) {
+          for (let i = 3; i < capsA.length; i++) {
+            const cap = capsA[i];
+            let push = [0, 0, 0], hitPt = null, bestPen = 0;
+
+            for (let j = 0; j < capsB.length; j++) {
+              const other = capsB[j];
+              const [c1, c2, dist] = segSegClosest(cap.a, cap.b, other.a, other.b);
+              const pen = (cap.r + other.r + MARGIN) - dist;
+              if (pen > bestPen) {
+                bestPen = pen;
+                const diff = vSub(c1, c2);
+                const n = vLen(diff) > 1e-5 ? vNorm(diff) : [0, 1, 0];
+                push = [n[0]*pen, n[1]*pen, n[2]*pen];
+                hitPt = c1;
+              }
+            }
+
+            const lowPt = cap.a[1] < cap.b[1] ? cap.a : cap.b;
+            const gndPen = -(lowPt[1] - cap.r);
+            if (gndPen > 0.002) {
+              if (gndPen > bestPen) { bestPen = gndPen; hitPt = lowPt; }
+              push[1] += gndPen;
+            }
+
+            if (bestPen > 0.0015 && hitPt) {
+              if (bestPen > worst) worst = bestPen;
+              const rVec = vSub(hitPt, cap.pivot);
+              const Jx = vCross(cap.ax[0], rVec);
+              const Jy = vCross(cap.ax[1], rVec);
+              const Jz = vCross(cap.ax[2], rVec);
+              const dX = clamp((vDot(Jx, push) / (vDot(Jx, Jx) + damp)) * RAD * 0.62, -16, 16);
+              const dY = clamp((vDot(Jy, push) / (vDot(Jy, Jy) + damp)) * RAD * 0.42, -12, 12);
+              const dZ = clamp((vDot(Jz, push) / (vDot(Jz, Jz) + damp)) * RAD * 0.62, -16, 16);
+              const j = poseA[cap.jk];
+              j[0] = clamp(j[0] + dX, -168, 95);
+              j[1] = clamp(j[1] + dY, -95, 95);
+              j[2] = clamp(j[2] + dZ, -120, 120);
+
+              if (cap.ek) {
+                const reVec = vSub(hitPt, cap.elPt);
+                const Je = vCross(cap.axEl, reVec);
+                const dE = clamp((vDot(Je, push) / (vDot(Je, Je) + damp)) * RAD * 0.62, -16, 16);
+                poseA[cap.ek] = clamp(poseA[cap.ek] + dE, cap.elMin, cap.elMax);
+              }
+            }
+          }
+        }
+        if (worst < 0.002) break;
+      }
+
+      // Pass 3: Residual horizontal-first separation (strict zero-clipping guarantee)
+      for (let it = 0; it < 15; it++) {
+        const tc = buildPhysicsCapsules(tori);
+        const uc = buildPhysicsCapsules(uke);
+        let bestPen = 0, bestN = [1, 0, 0];
+        for (let i = 0; i < tc.length; i++) {
+          for (let j = 0; j < uc.length; j++) {
+            const [c1, c2, dist] = segSegClosest(tc[i].a, tc[i].b, uc[j].a, uc[j].b);
+            const pen = (tc[i].r + uc[j].r + 0.002) - dist;
+            if (pen > bestPen) {
+              bestPen = pen;
+              const diff = vSub(c1, c2);
+              if (Math.abs(tori.rp[1] - uke.rp[1]) < 0.16 && Math.hypot(diff[0], diff[2]) > 0.03) {
+                bestN = vNorm([diff[0], Math.max(0, diff[1] * 0.25), diff[2]]);
+              } else {
+                bestN = vLen(diff) > 1e-5 ? vNorm(diff) : [0, 1, 0];
+              }
+            }
+          }
+        }
+        if (bestPen <= 0.001) break;
+        const wT = tori.rp[1] > uke.rp[1] + 0.06 ? 0.72 : (uke.rp[1] > tori.rp[1] + 0.06 ? 0.28 : 0.5);
+        const wU = 1 - wT;
+        for (let k = 0; k < 3; k++) {
+          tori.rp[k] += bestN[k] * bestPen * wT;
+          uke.rp[k]  -= bestN[k] * bestPen * wU;
+        }
+        applyCoreGround(tori);
+        applyCoreGround(uke);
+      }
+
+      // Final tatami floor safety clamp
+      for (const p of [tori, uke]) {
+        const caps = buildPhysicsCapsules(p);
+        let minY = 99;
+        for (const c of caps) {
+          const y = Math.min(c.a[1], c.b[1]) - c.r;
+          if (y < minY) minY = y;
+        }
+        if (minY < 0) p.rp[1] += (-minY + 0.001);
+      }
+
+      return [tori, uke];
+    }
+
+
+    // =========================================================================
+    // 2C. BIOMECHANICAL HUMAN MOTION ENGINE (C1 SPLINE + LEAD/LAG + GRIP IK + SPRING)
+    // =========================================================================
+    function unwrapAng(ref, val) {
+      let d = ((val - ref) % 360 + 540) % 360 - 180;
+      return ref + d;
+    }
+
+    function catmull(p0, p1, p2, p3, t) {
+      // Dampened Catmull-Rom C1 Hermite spline (smooth velocity through every phase, zero overshoot)
+      const m1 = (p2 - p0) * 0.38;
+      const m2 = (p3 - p1) * 0.38;
+      const t2 = t * t, t3 = t2 * t;
+      return (2*t3 - 3*t2 + 1)*p1 + (t3 - 2*t2 + t)*m1 + (-2*t3 + 3*t2)*p2 + (t3 - t2)*m2;
+    }
+
+    function crAng(a0, a1, a2, a3, t) {
+      const u0 = unwrapAng(a1, a0);
+      const u2 = unwrapAng(a1, a2);
+      const u3 = unwrapAng(u2, a3);
+      return catmull(u0, a1, u2, u3, t);
+    }
+
+    function cr3(a, b, c, d, t) {
+      return [catmull(a[0],b[0],c[0],d[0],t), catmull(a[1],b[1],c[1],d[1],t), catmull(a[2],b[2],c[2],d[2],t)];
+    }
+
+    function crAng3(a, b, c, d, t) {
+      return [crAng(a[0],b[0],c[0],d[0],t), crAng(a[1],b[1],c[1],d[1],t), crAng(a[2],b[2],c[2],d[2],t)];
+    }
+
+    function sampleSplinePose(poses, rawU) {
+      const n = poses.length;
+      const u = clamp(rawU, 0, 1);
+      const sc = u * (n - 1);
+      const i1 = Math.min(Math.floor(sc), n - 2);
+      const t = sc - i1;
+      const p0 = poses[Math.max(0, i1 - 1)];
+      const p1 = poses[i1];
+      const p2 = poses[Math.min(n - 1, i1 + 1)];
+      const p3 = poses[Math.min(n - 1, i1 + 2)];
+      return {
+        rp: cr3(p0.rp, p1.rp, p2.rp, p3.rp, t),
+        rr: crAng3(p0.rr, p1.rr, p2.rr, p3.rr, t),
+        sp: crAng3(p0.sp, p1.sp, p2.sp, p3.sp, t),
+        ch: crAng3(p0.ch, p1.ch, p2.ch, p3.ch, t),
+        hd: crAng3(p0.hd, p1.hd, p2.hd, p3.hd, t),
+        ls: crAng3(p0.ls, p1.ls, p2.ls, p3.ls, t), le: crAng(p0.le, p1.le, p2.le, p3.le, t),
+        rs: crAng3(p0.rs, p1.rs, p2.rs, p3.rs, t), re: crAng(p0.re, p1.re, p2.re, p3.re, t),
+        lh: crAng3(p0.lh, p1.lh, p2.lh, p3.lh, t), lk: crAng(p0.lk, p1.lk, p2.lk, p3.lk, t), la: crAng(p0.la||0, p1.la||0, p2.la||0, p3.la||0, t),
+        rh: crAng3(p0.rh, p1.rh, p2.rh, p3.rh, t), rk: crAng(p0.rk, p1.rk, p2.rk, p3.rk, t), ra: crAng(p0.ra||0, p1.ra||0, p2.ra||0, p3.ra||0, t)
+      };
+    }
+
+    function composeKineticChainPose(poses, uCore, uSpine, uHead, uArms, uLegs) {
+      const pC = sampleSplinePose(poses, uCore);
+      const pS = sampleSplinePose(poses, uSpine);
+      const pH = sampleSplinePose(poses, uHead);
+      const pA = sampleSplinePose(poses, uArms);
+      const pL = sampleSplinePose(poses, uLegs);
+      return {
+        rp: pC.rp, rr: pC.rr,
+        sp: pS.sp, ch: pS.ch, hd: pH.hd,
+        ls: pA.ls, le: pA.le, rs: pA.rs, re: pA.re,
+        lh: pL.lh, lk: pL.lk, la: pL.la,
+        rh: pL.rh, rk: pL.rk, ra: pL.ra
+      };
+    }
+
+    // Invert rigid-body 4x4 transform (orthogonal rotation + translation)
+    function invertRigid(m) {
+      const o = M4.ident();
+      o[0]=m[0]; o[1]=m[4]; o[2]=m[8];
+      o[4]=m[1]; o[5]=m[5]; o[6]=m[9];
+      o[8]=m[2]; o[9]=m[6]; o[10]=m[10];
+      const tx=m[12], ty=m[13], tz=m[14];
+      o[12] = -(o[0]*tx + o[4]*ty + o[8]*tz);
+      o[13] = -(o[1]*tx + o[5]*ty + o[9]*tz);
+      o[14] = -(o[2]*tx + o[6]*ty + o[10]*tz);
+      return o;
+    }
+
+    // Exact 2-Bone Analytical Arm IK locking Tori's hands onto Uke's live anatomical landmarks!
+    function solveSingleArmIK(p, isLeft, worldTarget, weight) {
+      if (weight <= 0.01) return;
+      const mPelvis = M4.mul(M4.translate(p.rp[0], p.rp[1], p.rp[2]), M4.eulerYXZ(p.rr));
+      const mSpine  = M4.mul(mPelvis, M4.mul(M4.translate(0, 0.09, 0), M4.eulerYXZ(p.sp)));
+      const mChest  = M4.mul(mSpine,  M4.mul(M4.translate(0, 0.19, 0), M4.eulerYXZ(p.ch)));
+      const side = isLeft ? -1 : 1;
+      const mShPar  = M4.mul(mChest, M4.translate(side * 0.205, 0.21, 0));
+
+      const localT = tPt(invertRigid(mShPar), worldTarget);
+      const dist = vLen(localT);
+      if (dist < 0.06 || dist > 0.72) return;
+
+      const L1 = 0.275, L2 = 0.275;
+      const d = clamp(dist, 0.08, L1 + L2 - 0.008);
+      const cosEl = clamp((L1*L1 + L2*L2 - d*d) / (2*L1*L2), -1, 1);
+      const targetElDeg = clamp((Math.PI - Math.acos(cosEl)) * RAD, 8, 138);
+
+      const dir = [localT[0]/dist, localT[1]/dist, localT[2]/dist];
+      const cosSh = clamp((L1*L1 + d*d - L2*L2) / (2*L1*d), -1, 1);
+      const shOff = Math.acos(cosSh);
+
+      // Natural outward/downward anatomical elbow pole vector
+      const pole = vNorm([side * 0.85, -0.45, -0.35]);
+      let bendAxis = vCross(dir, pole);
+      if (vLen(bendAxis) < 1e-4) bendAxis = [1, 0, 0];
+      bendAxis = vNorm(bendAxis);
+      const perp = vNorm(vCross(bendAxis, dir));
+      const upperDir = vNorm([
+        dir[0]*Math.cos(shOff) + perp[0]*Math.sin(shOff),
+        dir[1]*Math.cos(shOff) + perp[1]*Math.sin(shOff),
+        dir[2]*Math.cos(shOff) + perp[2]*Math.sin(shOff)
+      ]);
+
+      // Convert desired upper-arm direction (rest = [0, -1, 0]) into local Euler angles (rx, rz)
+      // Note: rotX(rx)*rotZ(rz)*[0,-1,0] = [sin(rz), -cos(rz)*cos(rx), -cos(rz)*sin(rx)]
+      // Wait: check exact sign: rotX(rx) on (0, -c, 0) -> (0, -c*cos(rx), -c*sin(rx))
+      const targetRz = clamp(Math.asin(clamp(upperDir[0], -0.98, 0.98)) * RAD, -108, 108);
+      const targetRx = clamp(Math.atan2(-upperDir[2], -upperDir[1]) * RAD, -162, 85);
+
+      const sk = isLeft ? "ls" : "rs";
+      const ek = isLeft ? "le" : "re";
+      p[sk][0] = lerpAngle(p[sk][0], targetRx, weight);
+      p[sk][2] = lerpAngle(p[sk][2], targetRz, weight);
+      p[ek]    = lerpAngle(p[ek], targetElDeg, weight);
+    }
+
+    function getGripTargetsForTech(id, u, mirrored) {
+      let L = null, Lw = 0, R = null, Rw = 0;
+      if (id === "rear-naked-choke") {
+        // Phase 0: Authentic Seatbelt across Uke's chest (over right shoulder + under left armpit!)
+        // Phases 1-3: Right forearm locks across Uke's neck/chin, left hand hides behind Uke's head!
+        const rncBlend = clamp((u - 0.22) / 0.24, 0, 1);
+        if (rncBlend < 0.5) {
+          L = "ukeChestFront"; Lw = 0.78 * (1 - rncBlend);
+          R = "ukeChestFront"; Rw = 0.85;
+        } else {
+          L = "ukeHeadBack";   Lw = 0.76 * rncBlend;
+          R = "ukeNeckFront";  Rw = 0.88;
+        }
+      } else if (id === "armbar-closed-guard" || id === "flying-armbar") {
+        L = "ukeLeftWrist"; Lw = 0.84; R = "ukeLeftWrist"; Rw = 0.78;
+      } else if (id === "kimura-side-control") {
+        L = "ukeRightWrist"; Lw = 0.82; R = "ukeRightWrist"; Rw = 0.74;
+      } else if (id === "triangle-choke") {
+        if (u < 0.52) { L = "ukeRightWrist"; Lw = 0.72; R = "ukeLeftWrist"; Rw = 0.58; }
+        else { L = "ukeHeadBack"; Lw = 0.74; R = "ukeHeadBack"; Rw = 0.74; }
+      } else if (id === "scissor-sweep") {
+        L = "ukeNeckFront"; Lw = 0.62; R = "ukeRightWrist"; Rw = 0.70;
+      } else if (id === "cross-collar-choke") {
+        L = "ukeNeckFront"; Lw = 0.78; R = "ukeNeckFront"; Rw = 0.78;
+      } else if (id === "inside-heel-hook") {
+        L = "ukeRightAnkle"; Lw = 0.82; R = "ukeRightAnkle"; Rw = 0.82;
+      } else if (id === "upa-bridge-roll") {
+        L = "ukeRightWrist"; Lw = 0.76; R = "ukeRightElbow"; Rw = 0.72;
+      }
+      if (mirrored) {
+        const flip = k => k === "ukeLeftWrist" ? "ukeRightWrist" : (k === "ukeRightWrist" ? "ukeLeftWrist" : k);
+        return { L: flip(R), Lw: Rw, R: flip(L), Rw: Lw };
+      }
+      return { L, Lw, R, Rw };
+    }
+
+    function applyRealisticGripIK(tori, uke, techId, u, mirrored) {
+      const g = getGripTargetsForTech(techId, u, mirrored);
+      if (!g.L && !g.R) return;
+      const uc = buildPhysicsCapsules(uke);
+      // 0 pelvis, 1 torso, 2 head, 3 uarmL, 4 farmL, 5 uarmR, 6 farmR, 7 thighL, 8 calfL, 9 footL, 10 thighR, 11 calfR, 12 footR
+      const ukePelvis = M4.mul(M4.translate(uke.rp[0], uke.rp[1], uke.rp[2]), M4.eulerYXZ(uke.rr));
+      const ukeFwd = mCol(ukePelvis, 2); // Uke's forward chest direction
+      const landmarks = {
+        ukeChestFront: vAdd(lerp3(uc[1].a, uc[1].b, 0.62), vMul(ukeFwd, 0.13)),
+        ukeNeckFront:  vAdd(lerp3(uc[1].b, uc[2].a, 0.55), vMul(ukeFwd, 0.08)),
+        ukeHeadBack:   vAdd(uc[2].b, vMul(ukeFwd, -0.09)),
+        ukeLeftWrist:  uc[4].b,
+        ukeRightWrist: uc[6].b,
+        ukeRightElbow: uc[5].b,
+        ukeRightAnkle: uc[11].b
+      };
+      if (g.L && landmarks[g.L]) solveSingleArmIK(tori, true,  landmarks[g.L], g.Lw);
+      if (g.R && landmarks[g.R]) solveSingleArmIK(tori, false, landmarks[g.R], g.Rw);
+    }
+
+    function sampleHumanMotion(tech, rawProgress, timeSec, mirrored) {
+      // 1. Athletic non-linear BJJ tempo warp (measured setup -> dynamic entry -> controlled lock)
+      const uBase = clamp(rawProgress, 0, 1);
+      const u = clamp(uBase - 0.045 * Math.sin(uBase * Math.PI * 2), 0, 1);
+
+      const toriPoses = tech.phases.map(ph => ph.tori);
+      const ukePoses  = tech.phases.map(ph => ph.uke);
+
+      // 2. Kinetic Chain Lead/Lag: Head & Hips lead Tori's motion; Uke reacts ~90ms after Tori!
+      let tori = composeKineticChainPose(
+        toriPoses,
+        clamp(u + 0.015, 0, 1), // core/hips initiate
+        u,                       // spine drives
+        clamp(u + 0.035, 0, 1), // head/gaze leads
+        clamp(u - 0.020, 0, 1), // arms follow through
+        clamp(u - 0.014, 0, 1)  // legs follow through
+      );
+      let uke = composeKineticChainPose(
+        ukePoses,
+        clamp(u - 0.032, 0, 1), // Uke reacts to Tori's force
+        clamp(u - 0.034, 0, 1),
+        clamp(u - 0.045, 0, 1),
+        clamp(u - 0.042, 0, 1),
+        clamp(u - 0.038, 0, 1)
+      );
+
+      // 3. Living human micro-dynamics (independent breathing, subtle balance sway & submission strain)
+      const bT = Math.sin(timeSec * 2.15);
+      const bU = Math.sin(timeSec * 2.48 + 1.8);
+      const isSub = tech.category === "Soumissions" || tech.category === "Clés de Jambes";
+      const tension = (isSub && u > 0.76) ? ((u - 0.76) / 0.24) : 0;
+
+      tori.ch[0] += bT * 1.4;
+      tori.sp[1] += Math.sin(timeSec * 1.05) * 0.8;
+      tori.ls[2] -= bT * 0.9;
+      tori.rs[2] += bT * 0.9;
+      tori.hd[0] += bT * 0.6;
+
+      uke.ch[0]  += bU * 1.8;
+      uke.hd[1]  += Math.sin(timeSec * 1.35 + 0.6) * (0.9 + tension * 2.4);
+      uke.le     = clamp(uke.le + tension * Math.sin(timeSec * 8.5) * 1.6, 6, 142);
+
+      if (mirrored) {
+        tori = mirrorPose(tori);
+        uke  = mirrorPose(uke);
+      }
+
+      // 4. Analytical 2-Bone Grip IK locking Tori's hands onto Uke's wrist/neck/chest/ankle
+      applyRealisticGripIK(tori, uke, tech.id, u, mirrored);
+
+      // 5. Real-time 3D Anti-Collision & Ground Contact Solver
+      return resolveGrapplingPhysics(tori, uke);
+    }
+
+    function smoothPoseTemporal(prev, target, dt) {
+      if (!prev) return clonePose(target);
+      const a = 1 - Math.exp(-15.5 * clamp(dt, 0.001, 0.05));
+      return {
+        rp: lerp3(prev.rp, target.rp, a),
+        rr: lerpAng3(prev.rr, target.rr, a),
+        sp: lerpAng3(prev.sp, target.sp, a),
+        ch: lerpAng3(prev.ch, target.ch, a),
+        hd: lerpAng3(prev.hd, target.hd, a),
+        ls: lerpAng3(prev.ls, target.ls, a), le: lerpAngle(prev.le, target.le, a),
+        rs: lerpAng3(prev.rs, target.rs, a), re: lerpAngle(prev.re, target.re, a),
+        lh: lerpAng3(prev.lh, target.lh, a), lk: lerpAngle(prev.lk, target.lk, a), la: lerpAngle(prev.la||0, target.la||0, a),
+        rh: lerpAng3(prev.rh, target.rh, a), rk: lerpAngle(prev.rk, target.rk, a), ra: lerpAngle(prev.ra||0, target.ra||0, a)
+      };
+    }
+
+    // =========================================================================
+    // 3. PURE WEBGL2 PBR + GPU-SKINNED REALISTIC HUMAN ENGINE
+    // =========================================================================
+    const canvas = document.getElementById("glCanvas");
+    const gl = canvas.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "high-performance" });
+
+    // 3A. Static shader (Tatami floor & 3D biomechanics overlays)
+    const VS_STATIC = `#version 300 es
+      precision highp float;
+      layout(location = 0) in vec3 aPos;
+      layout(location = 1) in vec3 aNorm;
+      uniform mat4 uProj;
+      uniform mat4 uView;
+      uniform mat4 uModel;
+      out vec3 vWorldPos;
+      out vec3 vNormal;
+      void main() {
+        vec4 wp = uModel * vec4(aPos, 1.0);
+        vWorldPos = wp.xyz;
+        vNormal = normalize(mat3(uModel) * aNorm);
+        gl_Position = uProj * uView * wp;
+      }
+    `;
+
+    const FS_STATIC = `#version 300 es
+      precision highp float;
+      in vec3 vWorldPos;
+      in vec3 vNormal;
+      uniform vec3 uCamPos;
+      uniform vec3 uColor;
+      uniform float uAlpha;
+      uniform int uMatType; // 3: tatami floor, 4: emissive biomech
+      uniform float uTime;
+      uniform vec4 uShadows[6];
+      out vec4 outColor;
+
+      void main() {
+        vec3 N = normalize(vNormal);
+        vec3 V = normalize(uCamPos - vWorldPos);
+
+        if (uMatType == 4) {
+          float pulse = 0.86 + 0.14 * sin(uTime * 4.2);
+          float rim = pow(1.0 - max(dot(N, V), 0.0), 1.8);
+          outColor = vec4(uColor * (0.95 + rim * 0.65) * pulse, uAlpha);
+          return;
+        }
+
+        // Apple Studio Tatami Floor with realistic soft contact shadows
+        float dist = length(vWorldPos.xz);
+        if (dist > 3.7) discard;
+
+        vec2 tileUv = fract(vWorldPos.xz * 1.12);
+        float seam = smoothstep(0.013, 0.0, min(min(tileUv.x, 1.0 - tileUv.x), min(tileUv.y, 1.0 - tileUv.y)));
+        float grain = sin(vWorldPos.x * 180.0) * sin(vWorldPos.z * 180.0) * 0.009;
+        vec3 base = vec3(0.064, 0.075, 0.098) + grain - seam * 0.022;
+
+        float ring1 = smoothstep(0.020, 0.0, abs(dist - 1.55));
+        float ring2 = smoothstep(0.010, 0.0, abs(dist - 0.72));
+        base += vec3(0.24, 0.68, 1.0) * (ring1 * 0.22 + ring2 * 0.07);
+
+        float shadow = 1.0;
+        for (int i = 0; i < 6; i++) {
+          vec3 sp = uShadows[i].xyz;
+          float r = uShadows[i].w;
+          if (r > 0.01) {
+            float d = length(vWorldPos.xz - sp.xz);
+            float hFade = clamp(1.0 - sp.y * 0.60, 0.22, 1.0);
+            float s = smoothstep(r * (1.28 + sp.y * 0.62), r * 0.14, d);
+            shadow *= (1.0 - s * 0.62 * hFade);
+          }
+        }
+
+        float spot = exp(-dist * dist * 0.22);
+        float edgeFade = smoothstep(3.7, 1.95, dist);
+        vec3 lit = base * (0.44 + 0.88 * spot) * shadow;
+        vec3 bg = vec3(0.026, 0.033, 0.052);
+        outColor = vec4(mix(bg, lit, edgeFade), 1.0);
+      }
+    `;
+
+    // 3B. GPU Linear Blend Skinning Shader (True Linear PBR + Per-Pixel Facial/Hair/Gi Detail)
+    const VS_SKIN = `#version 300 es
+      precision highp float;
+      layout(location = 0) in vec3 aPos;
+      layout(location = 1) in vec3 aNorm;
+      layout(location = 2) in vec4 aJoints;
+      layout(location = 3) in vec4 aWeights;
+      layout(location = 4) in vec3 aColor;
+      layout(location = 5) in vec3 aMat; // x: matType, y: roughness, z: baked AO
+
+      uniform mat4 uProj;
+      uniform mat4 uView;
+      uniform mat4 uBones[14];
+
+      out vec3 vWorldPos;
+      out vec3 vRestPos;
+      out vec3 vNormal;
+      out vec3 vColor;
+      out vec3 vMat;
+
+      void main() {
+        mat4 skin =
+          uBones[int(aJoints.x)] * aWeights.x +
+          uBones[int(aJoints.y)] * aWeights.y +
+          uBones[int(aJoints.z)] * aWeights.z +
+          uBones[int(aJoints.w)] * aWeights.w;
+
+        vec4 wp = skin * vec4(aPos, 1.0);
+        vWorldPos = wp.xyz;
+        vRestPos = aPos;
+        vNormal = normalize(mat3(skin) * aNorm);
+        vColor = aColor;
+        vMat = aMat;
+        gl_Position = uProj * uView * wp;
+      }
+    `;
+
+    const FS_SKIN = `#version 300 es
+      precision highp float;
+      in vec3 vWorldPos;
+      in vec3 vRestPos;
+      in vec3 vNormal;
+      in vec3 vColor;
+      in vec3 vMat;
+
+      uniform vec3 uCamPos;
+      uniform float uAlpha;
+      uniform int uRole;   // 0: Tori, 1: Uke
+      uniform int uOutfit; // 0: Gi, 1: No-Gi
+
+      out vec4 outColor;
+
+      float gss(float x, float mu, float sig) {
+        float d = (x - mu) / sig;
+        return exp(-0.5 * d * d);
+      }
+
+      void main() {
+        vec3 N = normalize(vNormal);
+        vec3 V = normalize(uCamPos - vWorldPos);
+        int matType = int(vMat.x + 0.5); // 0: skin, 1: gi cotton, 2: nogi spandex, 3: hair, 4: wet eye
+        float rough = clamp(vMat.y, 0.03, 0.98);
+        float ao = clamp(vMat.z, 0.35, 1.0);
+
+        // Start from per-vertex sRGB color and refine PER-PIXEL for 4K-crisp anatomical edges!
+        vec3 srgb = vColor;
+
+        // Per-pixel ultra-crisp Head/Face details (zero polygon sawtooth!)
+        if (matType == 0 && vRestPos.y > 0.58) {
+          vec3 hp = vRestPos - vec3(0.0, 0.705, 0.010);
+          float rLen = max(length(hp), 0.001);
+          vec3 hd = hp / rLen;
+          float az = atan(hd.x, hd.z); // 0 = nose center
+          float aAbs = abs(az);
+          float vLat = acos(clamp(hd.y, -1.0, 1.0)) / 3.14159265;
+          float front = max(0.0, cos(az));
+
+          vec3 hairCol = (uRole == 0) ? vec3(0.11, 0.08, 0.06) : vec3(0.06, 0.05, 0.05);
+          vec3 skinWarm = (uRole == 0) ? vec3(0.76, 0.47, 0.38) : vec3(0.62, 0.36, 0.28);
+          vec3 lipCol   = (uRole == 0) ? vec3(0.62, 0.31, 0.28) : vec3(0.49, 0.24, 0.22);
+
+          // Crisp smooth tapered athletic fade haircut (per-pixel!)
+          float hairline = 0.295 + 0.13 * pow(aAbs / 3.14159, 1.15) + smoothstep(1.35, 2.2, aAbs) * 0.16;
+          float hairMask = smoothstep(hairline + 0.022, hairline - 0.016, vLat);
+          if (hairMask > 0.01) {
+            float strand = 0.84 + 0.16 * sin(az * 140.0 + vLat * 90.0);
+            srgb = mix(srgb, hairCol * strand, hairMask);
+            if (hairMask > 0.55) { matType = 3; rough = 0.58; }
+          }
+
+          // Natural sculpted eyebrows (per-pixel feathered curve)
+          float browArch = 0.402 - 0.014 * cos((aAbs - 0.34) * 8.5);
+          float brow = gss(vLat, browArch, 0.011) * gss(aAbs, 0.34, 0.145) * front;
+          float browHair = 0.8 + 0.2 * sin(az * 240.0);
+          srgb = mix(srgb, hairCol * browHair, clamp(brow * 0.92, 0.0, 0.92));
+
+          // Soft orbital socket & upper eyelid crease shading
+          float lidShadow = gss(vLat, 0.435, 0.014) * gss(aAbs, 0.34, 0.12) * front;
+          ao *= (1.0 - lidShadow * 0.38);
+
+          // Natural warm blood-flow across cheeks, nose tip & ears
+          float blush = (gss(vLat, 0.535, 0.065) * gss(aAbs, 0.55, 0.25) + gss(vLat, 0.57, 0.04) * gss(aAbs, 0.0, 0.14)) * front;
+          srgb = mix(srgb, skinWarm, clamp(blush * 0.34, 0.0, 0.34));
+
+          // Per-pixel sculpted mouth, lips & subtle parting crease
+          float lipMask = (gss(vLat, 0.658, 0.012) * 0.9 + gss(vLat, 0.692, 0.014)) * gss(aAbs, 0.0, 0.19) * front;
+          float mouthLine = gss(vLat, 0.675, 0.0045) * gss(aAbs, 0.0, 0.20) * front;
+          srgb = mix(srgb, lipCol, clamp(lipMask * 0.85, 0.0, 0.85));
+          ao *= (1.0 - mouthLine * 0.52);
+          if (lipMask > 0.3) rough = 0.30;
+
+          // Subtle masculine athletic beard stubble on jaw/chin (Tori light, Uke groomed short beard)
+          if (vLat > 0.60 && vLat < 0.87 && aAbs < 1.32 && hairMask < 0.2) {
+            float stub = smoothstep(0.60, 0.68, vLat) * smoothstep(0.87, 0.78, vLat) * (1.0 - clamp(lipMask * 1.4, 0.0, 1.0));
+            float grain = 0.78 + 0.22 * sin(vRestPos.x * 780.0) * cos(vRestPos.y * 780.0);
+            float density = (uRole == 0) ? 0.18 : 0.46;
+            srgb = mix(srgb, hairCol * grain, stub * density);
+          }
+        }
+
+        // Per-pixel razor-sharp Gi V-neck opening & stitched lapel border (zero sawtooth!)
+        if (uOutfit == 0 && (matType == 0 || matType == 1) && vRestPos.y > 0.12 && vRestPos.y < 0.55 && abs(vRestPos.x) < 0.17) {
+          float chestSkin = (vRestPos.z > 0.03) ? 1.0 : 0.0;
+          if (chestSkin > 0.5 && vRestPos.y > 0.33) {
+            float vEdge = (vRestPos.y - 0.33) * 0.54;
+            float distToEdge = abs(vRestPos.x) - vEdge;
+            vec3 skinCol = (uRole == 0) ? vec3(0.74, 0.53, 0.42) : vec3(0.60, 0.41, 0.31);
+            vec3 giBase  = (uRole == 0) ? vec3(0.90, 0.91, 0.93) : vec3(0.09, 0.19, 0.42);
+            vec3 giTrim  = (uRole == 0) ? vec3(0.82, 0.84, 0.87) : vec3(0.06, 0.14, 0.33);
+            if (distToEdge < 0.0) {
+              // Clean bare skin inside the V-collar!
+              float collarShadow = smoothstep(-0.022, 0.0, distToEdge);
+              srgb = skinCol;
+              matType = 0; rough = 0.48;
+              ao *= (1.0 - collarShadow * 0.28);
+            } else if (distToEdge < 0.042) {
+              // Stitched padded kimono lapel band
+              float stitch = 0.94 + 0.06 * sin(distToEdge * 520.0);
+              srgb = mix(giTrim, giBase, 0.35) * stitch;
+              matType = 1; rough = 0.88;
+            }
+          }
+        }
+
+        // CRITICAL: Convert sRGB albedo into TRUE LINEAR LIGHT SPACE before PBR shading!
+        vec3 albedo = pow(clamp(srgb, 0.002, 1.0), vec3(2.2));
+
+        // Micro-surface normal perturbation
+        if (matType == 0) {
+          float p1 = sin(vRestPos.x * 520.0 + vRestPos.y * 440.0) * cos(vRestPos.z * 480.0);
+          float p2 = sin(vRestPos.x * 240.0 - vRestPos.z * 290.0) * 0.5;
+          N = normalize(N + vec3(p1, p2, -p1) * 0.022);
+        } else if (matType == 1) {
+          // Pearl-Weave cotton texture
+          float wx = sin(vRestPos.x * 320.0 + vRestPos.z * 320.0);
+          float wy = sin(vRestPos.y * 320.0 - vRestPos.x * 180.0);
+          float weave = wx * wy;
+          N = normalize(N + vec3(wx, wy, weave) * 0.075);
+          albedo *= (0.94 + 0.07 * weave);
+        } else if (matType == 2) {
+          float mesh = sin(vRestPos.x * 380.0) * sin(vRestPos.y * 380.0);
+          N = normalize(N + vec3(mesh, 0.0, -mesh) * 0.025);
+        } else if (matType == 3) {
+          float strand = sin(vRestPos.x * 560.0 + vRestPos.z * 560.0);
+          N = normalize(N + vec3(strand, 0.0, -strand) * 0.09);
+        }
+
+        // 3-Point Apple Keynote Studio Lighting (calibrated for rich Linear PBR!)
+        vec3 L1 = normalize(vec3(2.3, 3.8, 2.7));   // Warm soft key light
+        vec3 L2 = normalize(vec3(-3.0, 2.0, 1.6));  // Cool studio fill
+        vec3 L3 = normalize(vec3(-0.7, 2.6, -3.5)); // Rim light
+
+        float NoL1 = dot(N, L1);
+        float NoL2 = dot(N, L2);
+        float NoL3 = dot(N, L3);
+        float NoV  = max(dot(N, V), 0.001);
+
+        vec3 diffLight;
+        if (matType == 0) {
+          // Pre-integrated Linear Subsurface Scattering (SSS) for living warm human skin!
+          float d1 = max((NoL1 + 0.36) / 1.36, 0.0);
+          float d2 = max((NoL2 + 0.24) / 1.24, 0.0);
+          float d3 = max((NoL3 + 0.20) / 1.20, 0.0);
+          float sss1 = exp(-pow((NoL1 + 0.08) * 3.0, 2.0));
+          float sss2 = exp(-pow((NoL2 + 0.08) * 3.0, 2.0));
+          vec3 sss = vec3(0.46, 0.08, 0.025) * (sss1 * 0.34 + sss2 * 0.14);
+          diffLight =
+            vec3(1.15, 1.07, 0.98) * d1 +
+            vec3(0.42, 0.52, 0.68) * d2 +
+            vec3(0.46, 0.62, 0.78) * d3 +
+            sss;
+        } else {
+          float wrap = (matType == 1) ? 0.14 : 0.06;
+          float d1 = max((NoL1 + wrap) / (1.0 + wrap), 0.0);
+          float d2 = max(NoL2, 0.0);
+          float d3 = max(NoL3, 0.0);
+          diffLight =
+            vec3(1.12, 1.08, 1.02) * d1 +
+            vec3(0.38, 0.48, 0.62) * d2 +
+            vec3(0.45, 0.60, 0.76) * d3;
+        }
+
+        // Specular BRDF (Linear)
+        vec3 H1 = normalize(L1 + V);
+        vec3 H2 = normalize(L2 + V);
+        vec3 H3 = normalize(L3 + V);
+
+        vec3 specColor = vec3(0.0);
+        if (matType == 4) {
+          float s1 = pow(max(dot(N, H1), 0.0), 320.0) * 2.4;
+          float s2 = pow(max(dot(N, H2), 0.0), 200.0) * 0.8;
+          specColor = vec3(1.0) * (s1 + s2);
+        } else if (matType == 0) {
+          float sBroad = pow(max(dot(N, H1), 0.0), 24.0) * 0.065;
+          float sTight = pow(max(dot(N, H1), 0.0), 96.0) * 0.11;
+          float sRim   = pow(max(dot(N, H3), 0.0), 32.0) * 0.09;
+          specColor = vec3(1.0, 0.95, 0.90) * (sBroad + sTight) + vec3(0.65, 0.82, 1.0) * sRim;
+        } else if (matType == 3) {
+          float sHair = pow(max(dot(N, H1), 0.0), 44.0) * 0.10;
+          specColor = vec3(0.95, 0.90, 0.85) * sHair;
+        } else {
+          float shin = mix(76.0, 12.0, rough);
+          float s1 = pow(max(dot(N, H1), 0.0), shin) * mix(0.28, 0.025, rough);
+          float s3 = pow(max(dot(N, H3), 0.0), shin * 0.7) * mix(0.20, 0.03, rough);
+          specColor = vec3(1.0, 0.98, 0.95) * s1 + vec3(0.65, 0.82, 1.0) * s3;
+        }
+
+        // Rich Studio Hemisphere IBL (Linear — dark floor bounce, soft ceiling studio light)
+        vec3 hemi = mix(vec3(0.035, 0.042, 0.062), vec3(0.14, 0.165, 0.215), N.y * 0.5 + 0.5);
+        float fresnel = pow(1.0 - NoV, 3.6);
+        vec3 rimGlow = (matType == 1)
+          ? albedo * fresnel * 0.16
+          : vec3(0.32, 0.52, 0.75) * fresnel * (uAlpha < 0.95 ? 0.50 : 0.08);
+
+        vec3 color = (albedo * (hemi + diffLight) + specColor) * ao + rimGlow;
+
+        // Filmic ACES Tone Mapping + single exact sRGB Gamma encode!
+        color = (color * (2.51 * color + 0.03)) / (color * (2.43 * color + 0.59) + 0.14);
+        color = pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2));
+
+        outColor = vec4(color, uAlpha);
+      }
+    `;
+
+    function compileShader(type, src) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+        console.error("Shader compile error:", gl.getShaderInfoLog(s));
+      }
+      return s;
+    }
+
+    function createProgram(vsSrc, fsSrc) {
+      const p = gl.createProgram();
+      gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vsSrc));
+      gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fsSrc));
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+        console.error("Program link error:", gl.getProgramInfoLog(p));
+      }
+      return p;
+    }
+
+    let staticProg = null, skinProg = null;
+    let US = {}, UK = {};
+    let MESHES = {};
+
+    function uploadStaticMesh(positions, normals, indices) {
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      const pbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, pbo);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(positions), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+      const nbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, nbo);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(normals), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+
+      const ibo = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices), gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      return { vao, count: indices.length };
+    }
+
+    function createTaperedLimb(rTop = 1.0, rBot = 0.78, segs = 18, rings = 10) {
+      const pos = [], norm = [], idx = [];
+      for (let r = 0; r <= rings; r++) {
+        const t = r / rings, angle = t * Math.PI, y = 0.5 * Math.cos(angle);
+        const rad = (rTop * (1 - t) + rBot * t) * Math.pow(Math.max(0.0001, Math.sin(angle)), 0.42);
+        for (let s = 0; s <= segs; s++) {
+          const th = (s / segs) * Math.PI * 2, cx = Math.cos(th), cz = Math.sin(th);
+          pos.push(cx * rad, y, cz * rad);
+          const ny = Math.cos(angle) * 0.45, nl = Math.hypot(cx, ny, cz) || 1;
+          norm.push(cx / nl, ny / nl, cz / nl);
+        }
+      }
+      for (let r = 0; r < rings; r++) {
+        for (let s = 0; s < segs; s++) {
+          const a = r * (segs + 1) + s, b = a + segs + 1;
+          idx.push(a, b, a + 1, b, b + 1, a + 1);
+        }
+      }
+      return uploadStaticMesh(pos, norm, idx);
+    }
+
+    function createTorus(R = 1.0, r = 0.15, segU = 28, segV = 12) {
+      const pos = [], norm = [], idx = [];
+      for (let i = 0; i <= segU; i++) {
+        const u = (i / segU) * Math.PI * 2, cu = Math.cos(u), su = Math.sin(u);
+        for (let j = 0; j <= segV; j++) {
+          const v = (j / segV) * Math.PI * 2, cv = Math.cos(v), sv = Math.sin(v);
+          const rr = R + r * cv;
+          pos.push(rr * cu, r * sv, rr * su);
+          norm.push(cv * cu, sv, cv * su);
+        }
+      }
+      for (let i = 0; i < segU; i++) {
+        for (let j = 0; j < segV; j++) {
+          const a = i * (segV + 1) + j, b = a + segV + 1;
+          idx.push(a, b, a + 1, b, b + 1, a + 1);
+        }
+      }
+      return uploadStaticMesh(pos, norm, idx);
+    }
+
+    function createCone(segs = 20) {
+      const pos = [0, 0.5, 0], norm = [0, 1, 0], idx = [];
+      for (let i = 0; i <= segs; i++) {
+        const th = (i / segs) * Math.PI * 2, c = Math.cos(th), s = Math.sin(th);
+        pos.push(c, -0.5, s);
+        const nl = Math.hypot(c, 0.5, s);
+        norm.push(c / nl, 0.5 / nl, s / nl);
+      }
+      for (let i = 1; i <= segs; i++) idx.push(0, i, i + 1);
+      return uploadStaticMesh(pos, norm, idx);
+    }
+
+    function createFloorQuad(size = 3.8) {
+      return uploadStaticMesh(
+        [-size, 0, -size, size, 0, -size, size, 0, size, -size, 0, size],
+        [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0],
+        [0, 2, 1, 0, 3, 2]
+      );
+    }
+
+    // =========================================================================
+    // 4. CONTINUOUS GPU-SKINNED REALISTIC HUMAN ATHLETE GENERATOR
+    // =========================================================================
+    const BIND_POS = [
+      [0, 0, 0], [0, 0.09, 0], [0, 0.28, 0], [0, 0.545, 0],
+      [-0.205, 0.49, 0], [-0.205, 0.215, 0], [ 0.205, 0.49, 0], [ 0.205, 0.215, 0],
+      [-0.102, -0.045, 0], [-0.102, -0.450, 0], [-0.102, -0.840, 0],
+      [ 0.102, -0.045, 0], [ 0.102, -0.450, 0], [ 0.102, -0.840, 0]
+    ];
+    const INV_BIND = BIND_POS.map(p => M4.translate(-p[0], -p[1], -p[2]));
+
+    function computeBoneWorldMatrices(p, shadowList) {
+      const m0 = M4.mul(M4.translate(p.rp[0], p.rp[1], p.rp[2]), M4.eulerYXZ(p.rr));
+      const m1 = M4.mul(m0, M4.mul(M4.translate(0, 0.09, 0), M4.eulerYXZ(p.sp)));
+      const m2 = M4.mul(m1, M4.mul(M4.translate(0, 0.19, 0), M4.eulerYXZ(p.ch)));
+      const m3 = M4.mul(m2, M4.mul(M4.translate(0, 0.265, 0), M4.eulerYXZ(p.hd)));
+
+      const m4 = M4.mul(m2, M4.mul(M4.translate(-0.205, 0.21, 0), M4.eulerYXZ(p.ls)));
+      const m5 = M4.mul(m4, M4.mul(M4.translate(0, -0.275, 0), M4.rotX(-p.le * DEG)));
+
+      const m6 = M4.mul(m2, M4.mul(M4.translate( 0.205, 0.21, 0), M4.eulerYXZ(p.rs)));
+      const m7 = M4.mul(m6, M4.mul(M4.translate(0, -0.275, 0), M4.rotX(-p.re * DEG)));
+
+      const m8  = M4.mul(m0, M4.mul(M4.translate(-0.102, -0.045, 0), M4.eulerYXZ(p.lh)));
+      const m9  = M4.mul(m8, M4.mul(M4.translate(0, -0.405, 0), M4.rotX(p.lk * DEG)));
+      const m10 = M4.mul(m9, M4.mul(M4.translate(0, -0.390, 0), M4.rotX((p.la || 0) * DEG)));
+
+      const m11 = M4.mul(m0,  M4.mul(M4.translate( 0.102, -0.045, 0), M4.eulerYXZ(p.rh)));
+      const m12 = M4.mul(m11, M4.mul(M4.translate(0, -0.405, 0), M4.rotX(p.rk * DEG)));
+      const m13 = M4.mul(m12, M4.mul(M4.translate(0, -0.390, 0), M4.rotX((p.ra || 0) * DEG)));
+
+      if (shadowList) {
+        shadowList.push([m0[12], Math.max(0, m0[13]), m0[14], 0.36]);
+        shadowList.push([m2[12], Math.max(0, m2[13]), m2[14], 0.34]);
+        shadowList.push([m10[12], Math.max(0, m10[13]), m10[14], 0.22]);
+      }
+
+      const world = [m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13];
+      const packed = new Float32Array(14 * 16);
+      for (let i = 0; i < 14; i++) {
+        packed.set(M4.mul(world[i], INV_BIND[i]), i * 16);
+      }
+      return packed;
+    }
+
+    function mix3(a, b, t) {
+      const c = clamp(t, 0, 1);
+      return [a[0] + (b[0] - a[0]) * c, a[1] + (b[1] - a[1]) * c, a[2] + (b[2] - a[2]) * c];
+    }
+    function gauss(x, mu, sig) {
+      const d = (x - mu) / sig;
+      return Math.exp(-0.5 * d * d);
+    }
+
+    function buildRealisticHumanMesh(role, outfit, beltKey) {
+      const pos = [], norm = [], joints = [], weights = [], colors = [], mats = [], idx = [];
+      const isTori = role === "tori";
+      const isGi = outfit === "gi";
+
+      // Rich natural sRGB human complexions (converted to true linear light inside FS_SKIN!)
+      const skinBase  = isTori ? [0.74, 0.53, 0.42] : [0.60, 0.41, 0.31];
+      const skinWarm  = isTori ? [0.76, 0.47, 0.38] : [0.62, 0.36, 0.28];
+      const irisCol   = isTori ? [0.22, 0.13, 0.08] : [0.16, 0.25, 0.19];
+
+      const giCol     = isTori ? [0.90, 0.91, 0.93] : [0.09, 0.19, 0.42];
+      const rashCol   = isTori ? [0.14, 0.17, 0.22] : [0.10, 0.11, 0.14];
+      const rashPanel = isTori ? [0.16, 0.44, 0.74] : [0.56, 0.12, 0.16];
+      const shortCol  = isTori ? [0.10, 0.12, 0.16] : [0.07, 0.08, 0.11];
+      const beltRgb   = isTori ? BELTS[beltKey].rgb : BELTS.blue.rgb;
+      const beltBar   = isTori ? (beltKey === "black" ? [0.76, 0.13, 0.15] : [0.06, 0.07, 0.09]) : [0.06, 0.07, 0.09];
+
+      // Patch builder with automatic outward-orientation check so normals NEVER point inward!
+      function addPatch(verts, tris, centerHint) {
+        const base = pos.length / 3;
+        const nAcc = new Float32Array(verts.length * 3);
+        for (let i = 0; i < tris.length; i += 3) {
+          const ia = tris[i], ib = tris[i+1], ic = tris[i+2];
+          const a = verts[ia].p, b = verts[ib].p, c = verts[ic].p;
+          const e1x = b[0]-a[0], e1y = b[1]-a[1], e1z = b[2]-a[2];
+          const e2x = c[0]-a[0], e2y = c[1]-a[1], e2z = c[2]-a[2];
+          const nx = e1y*e2z - e1z*e2y, ny = e1z*e2x - e1x*e2z, nz = e1x*e2y - e1y*e2x;
+          for (const k of [ia, ib, ic]) {
+            nAcc[k*3] += nx; nAcc[k*3+1] += ny; nAcc[k*3+2] += nz;
+          }
+        }
+        // Verify overall sign against outward radial direction from centroid
+        let cx = 0, cy = 0, cz = 0;
+        if (centerHint) { [cx, cy, cz] = centerHint; }
+        else {
+          for (const v of verts) { cx += v.p[0]; cy += v.p[1]; cz += v.p[2]; }
+          cx /= verts.length; cy /= verts.length; cz /= verts.length;
+        }
+        let alignSum = 0;
+        for (let i = 0; i < verts.length; i++) {
+          alignSum += (verts[i].p[0]-cx)*nAcc[i*3] + (verts[i].p[1]-cy)*nAcc[i*3+1] + (verts[i].p[2]-cz)*nAcc[i*3+2];
+        }
+        const flip = alignSum < 0 ? -1 : 1;
+
+        for (let i = 0; i < verts.length; i++) {
+          const v = verts[i];
+          pos.push(v.p[0], v.p[1], v.p[2]);
+          const nl = Math.hypot(nAcc[i*3], nAcc[i*3+1], nAcc[i*3+2]) || 1;
+          norm.push((nAcc[i*3]/nl)*flip, (nAcc[i*3+1]/nl)*flip, (nAcc[i*3+2]/nl)*flip);
+          const j = v.j || [0,0,0,0], w = v.w || [1,0,0,0];
+          const ws = (w[0]+w[1]+w[2]+w[3]) || 1;
+          joints.push(j[0], j[1], j[2], j[3]);
+          weights.push(w[0]/ws, w[1]/ws, w[2]/ws, w[3]/ws);
+          colors.push(v.c[0], v.c[1], v.c[2]);
+          mats.push(v.m[0], v.m[1], v.m[2]);
+        }
+        if (flip < 0) {
+          for (let i = 0; i < tris.length; i += 3) idx.push(base + tris[i], base + tris[i+2], base + tris[i+1]);
+        } else {
+          for (let i = 0; i < tris.length; i++) idx.push(base + tris[i]);
+        }
+      }
+
+      function addLoft(rows, cols, evalFn, closeTop = false, closeBot = false, centerHint = null) {
+        const verts = [], tris = [];
+        for (let r = 0; r <= rows; r++) {
+          const v = r / rows;
+          for (let c = 0; c <= cols; c++) {
+            const u = (c % cols) / cols;
+            verts.push(evalFn(v, u * Math.PI * 2));
+          }
+        }
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const a = r * (cols + 1) + c, b = a + (cols + 1);
+            tris.push(a, b, a + 1, b, b + 1, a + 1);
+          }
+        }
+        if (closeTop) {
+          const center = evalFn(0, 0);
+          let cx = 0, cy = 0, cz = 0;
+          for (let c = 0; c < cols; c++) { cx += verts[c].p[0]; cy += verts[c].p[1]; cz += verts[c].p[2]; }
+          center.p = [cx / cols, cy / cols, cz / cols];
+          const ci = verts.length;
+          verts.push(center);
+          for (let c = 0; c < cols; c++) tris.push(ci, c, c + 1);
+        }
+        if (closeBot) {
+          const off = rows * (cols + 1);
+          const center = evalFn(1, 0);
+          let cx = 0, cy = 0, cz = 0;
+          for (let c = 0; c < cols; c++) { cx += verts[off+c].p[0]; cy += verts[off+c].p[1]; cz += verts[off+c].p[2]; }
+          center.p = [cx / cols, cy / cols, cz / cols];
+          const ci = verts.length;
+          verts.push(center);
+          for (let c = 0; c < cols; c++) tris.push(ci, off + c + 1, off + c);
+        }
+        addPatch(verts, tris, centerHint);
+      }
+
+      // -----------------------------------------------------------------------
+      // A. SCULPTED REALISTIC HUMAN HEAD, RECESSED EYES, EARS & ATHLETIC HAIR
+      // -----------------------------------------------------------------------
+      const headCY = 0.705, headCZ = 0.010;
+      addLoft(38, 52, (v, theta) => {
+        const phi = 0.03 + v * (Math.PI - 0.06);
+        const sp = Math.sin(phi), cp = Math.cos(phi);
+        const az = Math.atan2(Math.sin(theta), Math.cos(theta));
+        const aAbs = Math.abs(az);
+
+        let rx = 0.080, ry = 0.112, rz = 0.097;
+        if (v > 0.52) {
+          const jt = (v - 0.52) / 0.48;
+          rx *= (1.0 - 0.28 * jt * jt);
+          rz *= (1.0 - 0.14 * jt);
+        }
+
+        let x = rx * sp * Math.sin(theta);
+        let y = headCY + ry * cp;
+        let z = headCZ + rz * sp * Math.cos(theta);
+        let ao = 1.0;
+
+        const front = Math.max(0, Math.cos(az));
+
+        // Brow ridge + cheekbones + strong jawline & chin
+        z += gauss(v, 0.395, 0.042) * gauss(aAbs, 0.24, 0.34) * front * 0.011;
+        const cheek = gauss(v, 0.535, 0.060) * gauss(aAbs, 0.62, 0.25);
+        x += Math.sign(az) * cheek * 0.008;
+        z += cheek * 0.007;
+        x += Math.sign(az) * gauss(v, 0.70, 0.072) * gauss(aAbs, 1.04, 0.28) * 0.009;
+        const chin = gauss(v, 0.78, 0.056) * gauss(aAbs, 0.0, 0.30) * front;
+        z += chin * 0.014; y -= chin * 0.005;
+
+        // Recessed orbital eye sockets with upper/lower eyelid framing
+        const eyeSocket = gauss(v, 0.460, 0.038) * gauss(aAbs, 0.34, 0.14) * front;
+        z -= eyeSocket * 0.014;
+        ao -= eyeSocket * 0.22;
+
+        // Sculpted Human Nose
+        const noseBridge = gauss(v, 0.505, 0.058) * gauss(aAbs, 0.0, 0.095) * front;
+        const noseTip    = gauss(v, 0.572, 0.030) * gauss(aAbs, 0.0, 0.125) * front;
+        const noseWing   = gauss(v, 0.582, 0.020) * gauss(aAbs, 0.15, 0.070) * front;
+        const nostril    = gauss(v, 0.602, 0.011) * gauss(aAbs, 0.095, 0.038) * front;
+        z += noseBridge * 0.014 + noseTip * 0.020 + noseWing * 0.007 - nostril * 0.007;
+        ao -= nostril * 0.42;
+
+        // Sculpted Mouth & Lips geometry (color refined per-pixel in FS_SKIN!)
+        const upperLip = gauss(v, 0.658, 0.015) * gauss(aAbs, 0.0, 0.20) * front;
+        const lipCrease = gauss(v, 0.676, 0.008) * gauss(aAbs, 0.0, 0.21) * front;
+        const lowerLip = gauss(v, 0.694, 0.016) * gauss(aAbs, 0.0, 0.18) * front;
+        z += upperLip * 0.0085 + lowerLip * 0.0095 - lipCrease * 0.005;
+
+        // Subtle organic hair volume (color & fade line computed crisp per-pixel in FS_SKIN!)
+        const hairline = 0.295 + 0.13 * Math.pow(aAbs / Math.PI, 1.15) + (aAbs > 1.55 ? 0.15 : 0.0);
+        if (v < hairline + 0.02) {
+          const hEdge = clamp((hairline + 0.01 - v) / 0.05, 0, 1);
+          const hVol = (isTori ? 0.0075 : 0.0045) * hEdge;
+          x += sp * Math.sin(theta) * hVol;
+          y += cp * hVol;
+          z += sp * Math.cos(theta) * hVol;
+        }
+
+        // Smooth organic outer ear relief sculpted right into the head mesh (ZERO seam!)
+        const earBump = gauss(v, 0.52, 0.095) * gauss(aAbs, 1.58, 0.13);
+        const earHollow = gauss(v, 0.53, 0.055) * gauss(aAbs, 1.53, 0.07);
+        x += Math.sign(az) * (earBump * 0.016 - earHollow * 0.006);
+        ao -= earHollow * 0.28;
+
+        if (v > 0.82) ao *= (1.0 - (v - 0.82) * 1.35);
+
+        return { p: [x, y, z], j: [3, 2, 0, 0], w: [1, 0, 0, 0], c: skinBase, m: [0, 0.48, ao] };
+      }, true, true, [0, headCY, headCZ]);
+
+      // Recessed Glossy Realistic Human Eyeballs (nestled naturally inside sockets!)
+      for (const side of [-1, 1]) {
+        const ex = side * 0.029, ey = 0.716, ez = 0.0835;
+        addLoft(14, 20, (v, theta) => {
+          const phi = 0.04 + v * (Math.PI - 0.08);
+          const sp = Math.sin(phi), cp = Math.cos(phi);
+          const lx = 0.0112 * sp * Math.sin(theta);
+          const ly = 0.0112 * sp * Math.cos(theta);
+          const lz = 0.0112 * cp;
+          let col = [0.88, 0.86, 0.84];
+          let ao = 0.94;
+          if (phi < 0.24) {
+            col = [0.02, 0.02, 0.03];
+          } else if (phi < 0.54) {
+            const irisRing = 0.78 + 0.22 * Math.sin(theta * 14.0);
+            col = [irisCol[0] * irisRing, irisCol[1] * irisRing, irisCol[2] * irisRing];
+            if (phi > 0.46) col = mix3(col, [0.04, 0.04, 0.05], 0.65);
+          } else if (phi > 0.90) {
+            ao = 0.65;
+          }
+          return { p: [ex + lx, ey + ly, ez + lz], j: [3, 0, 0, 0], w: [1, 0, 0, 0], c: col, m: [4, 0.04, ao] };
+        }, true, true, [ex, ey, ez]);
+      }
+
+      // -----------------------------------------------------------------------
+      // B. CONTINUOUS MUSCULAR NECK, TORSO & PELVIS (Smoothly Skinned Bones 0..3)
+      // -----------------------------------------------------------------------
+      addLoft(38, 40, (v, theta) => {
+        const y = 0.645 - v * 0.745;
+        const ct = Math.cos(theta), st = Math.sin(theta);
+
+        let rx, rz;
+        if (y > 0.51) {
+          const t = clamp((0.61 - y) / 0.10, 0, 1);
+          rx = 0.055 + 0.046 * t * t;
+          rz = 0.055 + 0.028 * t * t;
+        } else if (y > 0.34) {
+          const t = (0.51 - y) / 0.17;
+          rx = 0.101 + 0.084 * Math.sin(t * Math.PI * 0.62);
+          rz = 0.083 + 0.044 * Math.sin(t * Math.PI * 0.65);
+        } else if (y > 0.10) {
+          const t = (0.34 - y) / 0.24;
+          rx = 0.178 - 0.036 * Math.sin(t * Math.PI * 0.85);
+          rz = 0.122 - 0.020 * Math.sin(t * Math.PI * 0.85);
+        } else {
+          const t = (0.10 - y) / 0.20;
+          const cap = Math.sqrt(Math.max(0.04, 1.0 - Math.pow(Math.max(0, (t - 0.45) / 0.55), 2)));
+          rx = 0.156 * cap;
+          rz = 0.114 * cap;
+        }
+
+        let x = rx * st, z = rz * ct;
+
+        // Crisp muscular definition (pectorals, clavicles, abs, spine groove, glutes)
+        const pec = gauss(y, 0.415, 0.042) * gauss(Math.abs(st), 0.48, 0.30) * Math.max(0, ct);
+        const abs = gauss(y, 0.24, 0.075) * gauss(Math.abs(st), 0.22, 0.22) * Math.max(0, ct) * (0.5 + 0.5 * Math.cos(y * 78.0));
+        const spineGroove = gauss(Math.abs(st), 0.0, 0.15) * Math.max(0, -ct) * gauss(y, 0.32, 0.18);
+        const glute = gauss(y, -0.02, 0.06) * gauss(Math.abs(st), 0.45, 0.28) * Math.max(0, -ct);
+        z += pec * 0.016 + abs * 0.005 - spineGroove * 0.013 - glute * 0.016;
+
+        let col = [...skinBase], matType = 0, rough = 0.48, ao = 1.0;
+
+        if (isGi) {
+          if (y < 0.53) {
+            const fold = Math.sin(theta * 7.0 + y * 9.0) * 0.004;
+            const skirt = y < 0.08 ? (0.08 - y) * 0.14 : 0.0;
+            x *= (1.07 + skirt);
+            z *= (1.08 + skirt);
+            x += st * fold; z += ct * fold;
+            col = [...giCol]; matType = 1; rough = 0.88;
+          } else {
+            if (y < 0.555) ao = 0.82;
+          }
+        } else {
+          if (y > 0.04 && y < 0.545) {
+            x *= 1.022; z *= 1.022;
+            const isSidePanel = Math.abs(st) > 0.72 || (y > 0.44 && Math.abs(st) > 0.45);
+            col = isSidePanel ? [...rashPanel] : [...rashCol];
+            matType = 2; rough = 0.40;
+          } else if (y <= 0.04) {
+            x *= 1.055; z *= 1.055;
+            col = [...shortCol]; matType = 2; rough = 0.54;
+          }
+        }
+
+        let w0 = 0, w1 = 0, w2 = 0, w3 = 0;
+        if (y >= 0.53) { w3 = clamp((y - 0.52) / 0.08, 0, 1); w2 = 1 - w3; }
+        else if (y >= 0.26) { w2 = clamp((y - 0.20) / 0.14, 0, 1); w1 = 1 - w2; }
+        else if (y >= 0.06) { w1 = clamp((y - 0.02) / 0.12, 0, 1); w0 = 1 - w1; }
+        else { w0 = 1; }
+
+        return { p: [x, y, z], j: [0, 1, 2, 3], w: [w0, w1, w2, w3], c: col, m: [matType, rough, ao] };
+      }, false, true, [0, 0.24, 0]);
+
+      // IBJJF Ribbed Cotton Belt (Gi)
+      if (isGi) {
+        addLoft(10, 36, (v, theta) => {
+          const y = 0.085 - v * 0.052;
+          const ct = Math.cos(theta), st = Math.sin(theta);
+          const rib = Math.sin(v * Math.PI * 5.0) * 0.0025;
+          return { p: [(0.168 + rib) * st, y, (0.128 + rib) * ct], j: [0, 1, 0, 0], w: [0.65, 0.35, 0, 0], c: beltRgb, m: [1, 0.88, 0.88 + 0.12 * Math.sin(v * Math.PI)] };
+        }, false, false, [0, 0.06, 0]);
+
+        addLoft(10, 16, (v, theta) => {
+          const phi = 0.05 + v * (Math.PI - 0.10);
+          return { p: [0.036 * Math.sin(phi) * Math.sin(theta), 0.058 + 0.028 * Math.cos(phi), 0.136 + 0.024 * Math.sin(phi) * Math.cos(theta)], j: [0, 1, 0, 0], w: [0.7, 0.3, 0, 0], c: beltRgb, m: [1, 0.88, 0.92] };
+        }, true, true, [0, 0.058, 0.136]);
+
+        for (const side of [-1, 1]) {
+          addLoft(12, 12, (v, theta) => {
+            const x = side * (0.022 + v * 0.055) + 0.021 * Math.sin(theta);
+            const y = 0.048 - v * 0.18;
+            const z = 0.140 + v * 0.015 + 0.009 * Math.cos(theta);
+            const isBar = (side === 1 && v > 0.62 && v < 0.88);
+            return { p: [x, y, z], j: [0, 1, 0, 0], w: [0.85, 0.15, 0, 0], c: isBar ? beltBar : beltRgb, m: [1, 0.86, 0.94] };
+          }, false, true, [side * 0.05, -0.04, 0.145]);
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // C. CONTINUOUS SEAMLESS ARMS + 5-FINGER SCULPTED HUMAN HANDS (L & R)
+      // -----------------------------------------------------------------------
+      for (const [side, bSh, bEl] of [[-1, 4, 5], [1, 6, 7]]) {
+        const sx = side * 0.205;
+        addLoft(32, 24, (v, theta) => {
+          const y = 0.54 - v * 0.585;
+          const ct = Math.cos(theta), st = Math.sin(theta);
+
+          let r;
+          if (y > 0.44) {
+            const t = (0.54 - y) / 0.10;
+            r = 0.028 + 0.036 * Math.sin(t * Math.PI * 0.55);
+          } else if (y > 0.22) {
+            const t = (0.44 - y) / 0.22;
+            r = 0.055 + 0.010 * Math.sin(t * Math.PI) * (0.7 + 0.3 * Math.max(0, ct)) - 0.009 * t;
+          } else {
+            const t = (0.22 - y) / 0.265;
+            r = 0.047 + 0.008 * Math.sin(t * Math.PI * 0.65) - 0.014 * t;
+          }
+
+          let col = [...skinBase], matType = 0, rough = 0.48, ao = 1.0;
+          if (isGi && y > 0.01) {
+            const cuffEase = clamp((y - 0.01) / 0.035, 0, 1);
+            r += 0.013 * cuffEase + 0.003 * Math.sin(theta * 5.0 + y * 16.0) * cuffEase;
+            col = [...giCol]; matType = 1; rough = 0.88;
+            if (y < 0.035) ao = 0.80;
+          } else if (!isGi && y > 0.29) {
+            r += 0.003;
+            col = y > 0.41 ? [...rashPanel] : [...rashCol];
+            matType = 2; rough = 0.40;
+          }
+
+          const cx = sx - (y > 0.46 ? side * ((y - 0.46) / 0.08) * 0.045 : 0);
+          const x = cx + r * st;
+          const z = r * ct * (y < 0.02 ? 0.84 : 0.96);
+
+          let wChest = 0, wSh = 0, wEl = 0;
+          if (y > 0.45) { wChest = clamp((y - 0.45) / 0.09, 0, 0.72); wSh = 1 - wChest; }
+          else if (y > 0.175) { wEl = clamp((0.255 - y) / 0.08, 0, 1); wSh = 1 - wEl; }
+          else { wEl = 1; }
+
+          return { p: [x, y, z], j: [2, bSh, bEl, 0], w: [wChest, wSh, wEl, 0], c: col, m: [matType, rough, ao] };
+        }, true, true, [sx, 0.24, 0]);
+
+        // Sculpted Palm
+        addLoft(10, 16, (v, theta) => {
+          const y = -0.040 - v * 0.072;
+          const wProfile = 0.032 + 0.008 * Math.sin(v * Math.PI);
+          const tProfile = 0.015 * Math.sin(clamp(0.15 + v * 0.8, 0, 1) * Math.PI);
+          return { p: [sx + wProfile * Math.sin(theta), y, 0.006 + tProfile * Math.cos(theta)], j: [bEl, 0, 0, 0], w: [1, 0, 0, 0], c: skinBase, m: [0, 0.48, 0.95] };
+        }, true, true, [sx, -0.076, 0.006]);
+
+        // 5 Curled Natural Gripping Fingers
+        const fingers = [
+          { dx: -0.024, len: 0.062, rad: 0.0080, curl: 0.020 },
+          { dx: -0.008, len: 0.070, rad: 0.0084, curl: 0.022 },
+          { dx:  0.008, len: 0.066, rad: 0.0082, curl: 0.021 },
+          { dx:  0.023, len: 0.053, rad: 0.0072, curl: 0.018 }
+        ];
+        for (const f of fingers) {
+          addLoft(8, 8, (v, theta) => {
+            const r = f.rad * (1.0 - 0.30 * v);
+            const fx = sx + f.dx + r * Math.sin(theta);
+            const fy = -0.106 - v * f.len;
+            const fz = 0.008 + Math.sin(v * Math.PI * 0.72) * f.curl + r * Math.cos(theta);
+            return { p: [fx, fy, fz], j: [bEl, 0, 0, 0], w: [1, 0, 0, 0], c: mix3(skinBase, skinWarm, v * 0.25), m: [0, 0.50, 0.92] };
+          }, false, true, [sx + f.dx, -0.135, 0.018]);
+        }
+        addLoft(7, 8, (v, theta) => {
+          const r = 0.0094 * (1.0 - 0.28 * v);
+          const tx = sx - side * (0.025 + v * 0.022) + r * Math.sin(theta);
+          const ty = -0.074 - v * 0.042;
+          const tz = 0.016 + v * 0.022 + r * Math.cos(theta);
+          return { p: [tx, ty, tz], j: [bEl, 0, 0, 0], w: [1, 0, 0, 0], c: skinBase, m: [0, 0.50, 0.93] };
+        }, false, true, [sx - side * 0.036, -0.095, 0.027]);
+      }
+
+      // -----------------------------------------------------------------------
+      // D. CONTINUOUS SEAMLESS LEGS + SCULPTED BARE FEET & TOES (L & R)
+      // -----------------------------------------------------------------------
+      for (const [side, bHip, bKne, bAnk] of [[-1, 8, 9, 10], [1, 11, 12, 13]]) {
+        const hx = side * 0.102;
+        addLoft(34, 24, (v, theta) => {
+          const y = -0.01 - v * 0.825;
+          const ct = Math.cos(theta), st = Math.sin(theta);
+
+          let r;
+          if (y > -0.44) {
+            const t = (-0.01 - y) / 0.43;
+            r = 0.082 - 0.026 * t + 0.010 * Math.sin(t * Math.PI) * (0.75 + 0.25 * Math.max(0, ct));
+          } else {
+            const t = (-0.44 - y) / 0.395;
+            r = 0.056 + 0.010 * Math.sin(clamp(t * 1.4, 0, 1) * Math.PI) - 0.020 * t;
+          }
+
+          let col = [...skinBase], matType = 0, rough = 0.48, ao = 1.0;
+          if (isGi && y > -0.77) {
+            const hem = clamp((y + 0.77) / 0.04, 0, 1);
+            r += 0.014 * hem + 0.004 * Math.sin(theta * 5.0 - y * 11.0) * hem;
+            col = [...giCol]; matType = 1; rough = 0.88;
+            if (y < -0.74) ao = 0.80;
+          } else if (!isGi && y > -0.35) {
+            const hem = clamp((y + 0.35) / 0.03, 0, 1);
+            r += 0.012 * hem;
+            col = [...shortCol]; matType = 2; rough = 0.54;
+            if (y < -0.32) ao = 0.80;
+          }
+
+          const calfShift = (y < -0.48 && y > -0.76) ? -0.010 * Math.sin(((-0.48 - y) / 0.28) * Math.PI) : 0;
+          const x = hx + r * st;
+          const z = r * ct + calfShift;
+
+          let w0 = 0, wH = 0, wK = 0, wA = 0;
+          if (y > -0.10) { w0 = clamp((y + 0.10) / 0.10, 0, 0.65); wH = 1 - w0; }
+          else if (y > -0.49) { wK = clamp((-0.40 - y) / 0.09, 0, 1); wH = 1 - wK; }
+          else if (y > -0.81) { wK = 1; }
+          else { wA = clamp((-0.81 - y) / 0.04, 0, 1); wK = 1 - wA; }
+
+          return { p: [x, y, z], j: [0, bHip, bKne, bAnk], w: [w0, wH, wK, wA], c: col, m: [matType, rough, ao] };
+        }, true, true, [hx, -0.42, 0]);
+
+        // Anatomical Bare Foot + Sculpted Toes
+        addLoft(14, 18, (v, theta) => {
+          const z = -0.042 + v * 0.175;
+          const ct = Math.cos(theta), st = Math.sin(theta);
+          const w = 0.036 + 0.009 * Math.sin(v * Math.PI * 0.85) - (v > 0.8 ? (v - 0.8) * 0.06 : 0);
+          const h = (0.031 * (1.0 - 0.52 * v)) * (ct > 0 ? 1.0 : 0.42);
+          return { p: [hx + w * st, -0.855 + h * ct, z], j: [bAnk, bKne, 0, 0], w: [0.92, 0.08, 0, 0], c: skinBase, m: [0, 0.52, 0.94] };
+        }, true, true, [hx, -0.855, 0.045]);
+
+        // 5 Sculpted Bare Toes
+        for (let ti = 0; ti < 5; ti++) {
+          const tdx = side * (-0.025 + ti * 0.0125);
+          const tLen = ti === 0 ? 0.040 : (0.036 - ti * 0.004);
+          const tRad = ti === 0 ? 0.0105 : (0.0080 - ti * 0.0006);
+          addLoft(6, 8, (v, theta) => {
+            const r = tRad * (1.0 - 0.25 * v);
+            return {
+              p: [hx + tdx + r * Math.sin(theta), -0.861 + r * Math.cos(theta), 0.128 + v * tLen],
+              j: [bAnk, 0, 0, 0], w: [1, 0, 0, 0],
+              c: mix3(skinBase, skinWarm, v * 0.22), m: [0, 0.52, 0.92]
+            };
+          }, false, true, [hx + tdx, -0.861, 0.145]);
+        }
+      }
+
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      const bindBuf = (loc, data, size) => {
+        const b = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, b);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+      };
+      bindBuf(0, pos, 3);
+      bindBuf(1, norm, 3);
+      bindBuf(2, joints, 4);
+      bindBuf(3, weights, 4);
+      bindBuf(4, colors, 3);
+      bindBuf(5, mats, 3);
+
+      const ibo = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(idx), gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      return { vao, count: idx.length };
+    }
+
+    const ATHLETE_CACHE = new Map();
+    function getAthleteMesh(role, outfit, beltKey) {
+      const key = `${role}_${outfit}_${role === "tori" ? beltKey : "blue"}`;
+      if (!ATHLETE_CACHE.has(key)) {
+        ATHLETE_CACHE.set(key, buildRealisticHumanMesh(role, outfit, beltKey));
+      }
+      return ATHLETE_CACHE.get(key);
+    }
+
+    if (gl) {
+      staticProg = createProgram(VS_STATIC, FS_STATIC);
+      ["uProj","uView","uModel","uCamPos","uColor","uAlpha","uMatType","uTime"].forEach(k => {
+        US[k] = gl.getUniformLocation(staticProg, k);
+      });
+      US.uShadows = gl.getUniformLocation(staticProg, "uShadows[0]");
+
+      skinProg = createProgram(VS_SKIN, FS_SKIN);
+      ["uProj","uView","uCamPos","uAlpha","uRole","uOutfit"].forEach(k => {
+        UK[k] = gl.getUniformLocation(skinProg, k);
+      });
+      UK.uBones = gl.getUniformLocation(skinProg, "uBones[0]");
+
+      MESHES.limb  = createTaperedLimb(1.0, 0.78, 18, 10);
+      MESHES.torus = createTorus(1.0, 0.15, 28, 12);
+      MESHES.cone  = createCone(20);
+      MESHES.floor = createFloorQuad(3.8);
+    }
+
+    function drawStaticMesh(mesh, modelMat, color, alpha, matType) {
+      gl.uniformMatrix4fv(US.uModel, false, modelMat);
+      gl.uniform3fv(US.uColor, color);
+      gl.uniform1f(US.uAlpha, alpha);
+      gl.uniform1i(US.uMatType, matType);
+      gl.bindVertexArray(mesh.vao);
+      gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+    }
+
+    function drawSkinnedAthlete(mesh, boneMatrices, alpha, roleIdx, outfitIdx) {
+      gl.uniformMatrix4fv(UK.uBones, false, boneMatrices);
+      gl.uniform1f(UK.uAlpha, alpha);
+      gl.uniform1i(UK.uRole, roleIdx);
+      gl.uniform1i(UK.uOutfit, outfitIdx);
+      gl.bindVertexArray(mesh.vao);
+      gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, 0);
+    }
+
+    // =========================================================================
+    // 5. APPLICATION STATE & INTERACTION
+    // =========================================================================
+    const STORAGE_KEY = "tatami_mastered_v1";
+    let masteredSet = new Set();
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) masteredSet = new Set(JSON.parse(raw));
+    } catch (_) {}
+
+    const state = {
+      techIndex: 4, // Start on Armbar (visually iconic & crystal clear in 3D!)
+      progress: 0.0,
+      isPlaying: true,
+      speed: 0.75,
+      speeds: [0.25, 0.5, 0.75, 1.0, 1.5],
+      loopPhase: false,
+      lockedPhase: 0,
+      mirrored: false,
+      showBiomech: true,
+      xrayPartner: false,
+      autoOrbit: false,
+      outfit: "gi",
+      filterDisc: "all",
+      filterBelt: null,
+      search: "",
+      catalogOpen: window.innerWidth >= 900,
+      coachOpen: false,
+      activeCamPreset: "overhead",
+      holdTimer: 0, returning: false, snapNextFrame: true, smoothTori: null, smoothUke: null,
+      // Camera spherical coordinates (current & target)
+      cam: {
+        az: 38, el: 26, dist: 3.05, ty: 0.44,
+        tAz: 38, tEl: 26, tDist: 3.05, tTy: 0.44
+      }
+    };
+
+    function currentTech() { return TECHNIQUES[state.techIndex]; }
+
+    function applyCameraPreset(id) {
+      const p = CAMERA_PRESETS.find(c => c.id === id) || CAMERA_PRESETS[0];
+      state.activeCamPreset = p.id;
+      state.autoOrbit = false;
+      state.cam.tAz = p.az;
+      state.cam.tEl = p.el;
+      state.cam.tDist = p.dist;
+      state.cam.tTy = p.ty;
+      renderCameraRail();
+      syncToggleButtons();
+    }
+
+    // Pointer / Touch 360° Orbit & Zoom
+    let dragging = false, lastX = 0, lastY = 0, pinchDist = 0;
+
+    canvas.addEventListener("pointerdown", e => {
+      dragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      state.autoOrbit = false;
+      syncToggleButtons();
+      document.getElementById("orbitHint").style.opacity = "0";
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener("pointermove", e => {
+      if (!dragging) return;
+      const dx = e.clientX - lastX, dy = e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY;
+      state.cam.tAz -= dx * 0.44;
+      state.cam.tEl = Math.max(4, Math.min(84, state.cam.tEl + dy * 0.34));
+    });
+    canvas.addEventListener("pointerup", () => { dragging = false; });
+    canvas.addEventListener("pointercancel", () => { dragging = false; });
+
+    canvas.addEventListener("wheel", e => {
+      e.preventDefault();
+      const factor = Math.exp(e.deltaY * 0.0012);
+      state.cam.tDist = Math.max(1.25, Math.min(5.2, state.cam.tDist * factor));
+    }, { passive: false });
+
+    canvas.addEventListener("dblclick", () => applyCameraPreset("free"));
+
+    // Touch pinch-to-zoom support
+    canvas.addEventListener("touchstart", e => {
+      if (e.touches.length === 2) {
+        dragging = false;
+        pinchDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+      }
+    }, { passive: true });
+    canvas.addEventListener("touchmove", e => {
+      if (e.touches.length === 2) {
+        const d = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        if (pinchDist > 0) {
+          state.cam.tDist = Math.max(1.25, Math.min(5.2, state.cam.tDist * (pinchDist / d)));
+        }
+        pinchDist = d;
+      }
+    }, { passive: true });
+
+    // =========================================================================
+    // 6. UI BINDINGS & RENDERING
+    // =========================================================================
+    const elCatalog = document.getElementById("catalogDrawer");
+    const elCoach = document.getElementById("coachDrawer");
+    const elSlider = document.getElementById("timelineSlider");
+    const elReadout = document.getElementById("progressReadout");
+
+    function setDrawerState() {
+      elCatalog.style.transform = state.catalogOpen ? "translateX(0)" : "translateX(-115%)";
+      elCatalog.style.opacity = state.catalogOpen ? "1" : "0";
+      elCatalog.style.pointerEvents = state.catalogOpen ? "auto" : "none";
+
+      elCoach.style.transform = state.coachOpen ? "translateX(0)" : "translateX(115%)";
+      elCoach.style.opacity = state.coachOpen ? "1" : "0";
+      elCoach.style.pointerEvents = state.coachOpen ? "auto" : "none";
+    }
+
+    function beltBadgeHTML(beltKey) {
+      const b = BELTS[beltKey];
+      return `<span class="belt-mini" style="background:${b.hex}"><span class="belt-mini-bar" style="background:${b.bar}"></span></span>`;
+    }
+
+    function renderBeltFilters() {
+      const row = document.getElementById("beltFilterRow");
+      const allActive = state.filterBelt === null;
+      let html = `<button data-belt="all" class="belt-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition ${allActive ? "bg-white text-black border-white" : "bg-white/[0.06] text-white/75 border-white/10 hover:bg-white/10"}">Toutes</button>`;
+      for (const b of Object.values(BELTS)) {
+        const active = state.filterBelt === b.id;
+        html += `<button data-belt="${b.id}" class="belt-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold border flex items-center gap-1.5 transition ${active ? "bg-white/20 text-white border-[#3eb2ff]" : "bg-white/[0.06] text-white/75 border-white/10 hover:bg-white/10"}">${beltBadgeHTML(b.id)}<span>${b.short}</span></button>`;
+      }
+      row.innerHTML = html;
+      row.querySelectorAll(".belt-chip").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const val = btn.dataset.belt;
+          state.filterBelt = (val === "all" || state.filterBelt === val) ? null : val;
+          renderBeltFilters();
+          renderTechniqueList();
+        });
+      });
+    }
+
+    function renderTechniqueList() {
+      const container = document.getElementById("techniqueList");
+      const q = state.search.trim().toLowerCase();
+      const filtered = TECHNIQUES.map((t, idx) => ({ t, idx })).filter(({ t }) => {
+        if (state.filterBelt && t.belt !== state.filterBelt) return false;
+        if (state.filterDisc === "gi" && t.discipline === "noGi") return false;
+        if (state.filterDisc === "noGi" && t.discipline === "gi") return false;
+        if (q) {
+          const hay = `${t.name} ${t.jp} ${t.category} ${t.startPos} ${t.summary}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const pct = Math.round((masteredSet.size / TECHNIQUES.length) * 100);
+      document.getElementById("masteryPct").textContent = `${pct}%`;
+
+      if (!filtered.length) {
+        container.innerHTML = `<div class="p-6 text-center text-xs text-white/45">Aucune technique ne correspond à ce filtre.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(({ t, idx }) => {
+        const active = idx === state.techIndex;
+        const done = masteredSet.has(t.id);
+        const discLabel = t.discipline === "both" ? "Gi & No-Gi" : (t.discipline === "gi" ? "Gi" : "No-Gi");
+        return `
+          <button data-idx="${idx}" class="tech-item w-full text-left p-2.5 rounded-2xl border transition flex items-start gap-2.5 ${active ? "bg-white/[0.14] border-[#3eb2ff]/70 shadow-lg" : "bg-white/[0.03] border-white/[0.06] hover:bg-white/[0.08]"}">
+            <div class="mt-0.5 flex flex-col items-center gap-1.5">
+              ${beltBadgeHTML(t.belt)}
+              <span class="text-[10px] font-mono ${done ? "text-[#2ddcd2]" : "text-white/40"}">${done ? "✓" : t.difficulty + "/10"}</span>
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-semibold text-white truncate">${t.name}</div>
+              <div class="text-[11px] text-white/50 truncate mt-0.5">${t.category} · ${discLabel}</div>
+            </div>
+          </button>
+        `;
+      }).join("");
+
+      container.querySelectorAll(".tech-item").forEach(btn => {
+        btn.addEventListener("click", () => {
+          selectTechnique(Number(btn.dataset.idx));
+          if (window.innerWidth < 900) {
+            state.catalogOpen = false;
+            setDrawerState();
+          }
+        });
+      });
+    }
+
+    function renderCameraRail() {
+      const rail = document.getElementById("cameraRail");
+      rail.innerHTML = CAMERA_PRESETS.map(p => {
+        const active = state.activeCamPreset === p.id && !state.autoOrbit;
+        return `<button data-cam="${p.id}" title="${p.title}" class="cam-btn w-12 py-2 rounded-2xl text-[10px] font-semibold transition flex flex-col items-center justify-center gap-0.5 ${active ? "bg-[#f2f5fa] text-[#090c12]" : "bg-white/[0.05] text-white/75 hover:bg-white/[0.14]"}"><span>${p.label}</span></button>`;
+      }).join("");
+      rail.querySelectorAll(".cam-btn").forEach(btn => {
+        btn.addEventListener("click", () => applyCameraPreset(btn.dataset.cam));
+      });
+    }
+
+    function renderCoachPanel() {
+      const t = currentTech();
+      const b = BELTS[t.belt];
+      document.getElementById("coachTitle").textContent = t.name;
+      const body = document.getElementById("coachBody");
+
+      const listHTML = (items, dotColor) => items.map(i =>
+        `<li class="flex items-start gap-2 text-white/80 leading-relaxed"><span class="w-1.5 h-1.5 rounded-full mt-1.5 shrink-0" style="background:${dotColor}"></span><span>${i}</span></li>`
+      ).join("");
+
+      body.innerHTML = `
+        <div class="p-3 rounded-2xl bg-white/[0.05] border border-white/10 space-y-2">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">${beltBadgeHTML(t.belt)}<span class="font-semibold text-white">${b.name}</span></div>
+            <span class="font-mono text-[#3eb2ff]">Niv. ${t.difficulty}/10</span>
+          </div>
+          <div class="text-[11px] font-mono text-white/50">${t.jp}</div>
+          <p class="text-white/80 leading-relaxed">${t.summary}</p>
+          <div class="pt-1 flex items-center justify-between text-[11px] text-white/55 border-t border-white/10">
+            <span>Départ : <strong class="text-white/85">${t.startPos}</strong></span>
+          </div>
+          <div class="text-[11px] text-white/55">
+            Cible anatomique : <strong class="text-[#ff9438]">${t.targetAnatomy}</strong>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="text-[11px] font-mono tracking-wider text-[#3eb2ff]">POINTS CLÉS BIOMÉCANIQUES</div>
+          <ul class="space-y-1.5">${listHTML(t.details, "#3eb2ff")}</ul>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="text-[11px] font-mono tracking-wider text-[#ff9438]">ERREURS FRÉQUENTES À ÉVITER</div>
+          <ul class="space-y-1.5">${listHTML(t.mistakes, "#ff9438")}</ul>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div class="p-2.5 rounded-xl bg-white/[0.04] border border-white/10">
+            <div class="text-[10px] font-mono text-[#ff545c] mb-1">CONTRES</div>
+            <ul class="space-y-1 text-[11px] text-white/75">${t.counters.map(c => `<li>• ${c}</li>`).join("")}</ul>
+          </div>
+          <div class="p-2.5 rounded-xl bg-white/[0.04] border border-white/10">
+            <div class="text-[10px] font-mono text-[#2ddcd2] mb-1">ENCHAÎNEMENTS</div>
+            <ul class="space-y-1 text-[11px] text-white/75">${t.followUps.map(c => `<li>• ${c}</li>`).join("")}</ul>
+          </div>
+        </div>
+      `;
+
+      const mastered = masteredSet.has(t.id);
+      const mBtn = document.getElementById("masteryToggleBtn");
+      mBtn.className = mastered
+        ? "w-full py-2.5 rounded-2xl text-xs font-semibold transition flex items-center justify-center gap-2 bg-[#f2f5fa] text-[#090c12]"
+        : "w-full py-2.5 rounded-2xl text-xs font-semibold transition flex items-center justify-center gap-2 bg-white/10 text-white border border-white/15 hover:bg-white/15";
+      mBtn.innerHTML = mastered ? "✓ Technique maîtrisée" : "○ Marquer comme maîtrisée";
+    }
+
+    function renderPhasePills() {
+      const t = currentTech();
+      const activeIdx = Math.min(t.phases.length - 1, Math.round(state.progress * (t.phases.length - 1)));
+      const container = document.getElementById("phasePills");
+      container.innerHTML = t.phases.map((ph, i) => `
+        <button data-p="${i}" class="phase-btn px-2 py-1.5 rounded-full text-[11px] font-semibold truncate transition ${i === activeIdx ? "bg-[#f2f5fa] text-[#090c12]" : "bg-white/[0.07] text-white/70 hover:bg-white/[0.13]"}">
+          ${i + 1}. ${ph.title}
+        </button>
+      `).join("");
+
+      container.querySelectorAll(".phase-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const idx = Number(btn.dataset.p);
+          state.lockedPhase = idx;
+          state.progress = idx / (t.phases.length - 1);
+          updatePhaseUI();
+        });
+      });
+
+      const ph = t.phases[activeIdx];
+      document.getElementById("phaseStepTag").textContent = `ÉTAPE ${activeIdx + 1}/${t.phases.length}`;
+      document.getElementById("phaseTitleText").textContent = ph.title;
+      document.getElementById("phaseInstructionText").textContent = ph.instruction;
+      document.getElementById("phaseBiomechCue").textContent = `Biomécanique : ${ph.cue}`;
+    }
+
+    let lastShownPhase = -1;
+    function updatePhaseUI() {
+      const t = currentTech();
+      elSlider.value = Math.round(state.progress * 1000);
+      elReadout.textContent = `${Math.round(state.progress * 100)}%`;
+      const idx = Math.min(t.phases.length - 1, Math.round(state.progress * (t.phases.length - 1)));
+      if (idx !== lastShownPhase) {
+        lastShownPhase = idx;
+        renderPhasePills();
+      }
+    }
+
+    function syncToggleButtons() {
+      const setAct = (id, cond, cls = "active-accent") => {
+        const el = document.getElementById(id);
+        el.classList.remove("active", "active-accent");
+        if (cond) el.classList.add(cls);
+      };
+      setAct("loopPhaseBtn", state.loopPhase);
+      setAct("mirrorBtn", state.mirrored);
+      setAct("biomechBtn", state.showBiomech);
+      setAct("xrayBtn", state.xrayPartner);
+      setAct("autoOrbitBtn", state.autoOrbit);
+
+      document.getElementById("playIcon").textContent = state.isPlaying ? "❚❚" : "▶";
+      document.getElementById("playLabel").textContent = state.isPlaying ? "Pause" : "Lire";
+      document.getElementById("speedBtn").textContent = `${state.speed}x`;
+
+      const giBtn = document.getElementById("outfitGiBtn");
+      const nogiBtn = document.getElementById("outfitNoGiBtn");
+      giBtn.className = `px-3 h-8 rounded-full text-xs font-semibold transition ${state.outfit === "gi" ? "bg-[#f2f5fa] text-[#090c12]" : "text-white/70 hover:text-white"}`;
+      nogiBtn.className = `px-3 h-8 rounded-full text-xs font-semibold transition ${state.outfit === "noGi" ? "bg-[#f2f5fa] text-[#090c12]" : "text-white/70 hover:text-white"}`;
+
+      document.querySelectorAll(".disc-filter").forEach(btn => {
+        const active = btn.dataset.disc === state.filterDisc;
+        btn.className = `disc-filter py-1.5 rounded-full transition ${active ? "bg-[#f2f5fa] text-[#090c12]" : "text-white/70 hover:text-white"}`;
+      });
+    }
+
+    function selectTechnique(idx) {
+      state.techIndex = idx;
+      state.progress = 0;
+      state.lockedPhase = 0;
+      state.holdTimer = 0; state.returning = false; state.snapNextFrame = true;
+      lastShownPhase = -1;
+      const t = currentTech();
+
+      if (t.discipline === "noGi") state.outfit = "noGi";
+      else if (t.discipline === "gi") state.outfit = "gi";
+
+      document.getElementById("headerTechName").textContent = t.name;
+      document.getElementById("headerDifficulty").textContent = `${t.difficulty}/10`;
+      const b = BELTS[t.belt];
+      const hb = document.getElementById("headerBeltBadge");
+      hb.style.background = b.hex;
+      hb.innerHTML = `<span class="belt-mini-bar" style="background:${b.bar}"></span>`;
+
+      applyCameraPreset(t.recommendedCam || "free");
+      renderTechniqueList();
+      renderCoachPanel();
+      updatePhaseUI();
+      syncToggleButtons();
+    }
+
+    // Wire UI events
+    document.getElementById("toggleCatalogBtn").addEventListener("click", () => {
+      state.catalogOpen = !state.catalogOpen;
+      if (state.catalogOpen && window.innerWidth < 1100) state.coachOpen = false;
+      setDrawerState();
+    });
+    document.getElementById("closeCatalogBtn").addEventListener("click", () => { state.catalogOpen = false; setDrawerState(); });
+
+    document.getElementById("toggleCoachBtn").addEventListener("click", () => {
+      state.coachOpen = !state.coachOpen;
+      if (state.coachOpen && window.innerWidth < 1100) state.catalogOpen = false;
+      setDrawerState();
+    });
+    document.getElementById("closeCoachBtn").addEventListener("click", () => { state.coachOpen = false; setDrawerState(); });
+
+    document.getElementById("outfitGiBtn").addEventListener("click", () => { state.outfit = "gi"; syncToggleButtons(); });
+    document.getElementById("outfitNoGiBtn").addEventListener("click", () => { state.outfit = "noGi"; syncToggleButtons(); });
+
+    document.querySelectorAll(".disc-filter").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.filterDisc = btn.dataset.disc;
+        syncToggleButtons();
+        renderTechniqueList();
+      });
+    });
+
+    document.getElementById("searchInput").addEventListener("input", e => {
+      state.search = e.target.value;
+      renderTechniqueList();
+    });
+
+    document.getElementById("playPauseBtn").addEventListener("click", () => {
+      state.isPlaying = !state.isPlaying;
+      syncToggleButtons();
+    });
+    document.getElementById("speedBtn").addEventListener("click", () => {
+      const i = state.speeds.indexOf(state.speed);
+      state.speed = state.speeds[(i + 1) % state.speeds.length];
+      syncToggleButtons();
+    });
+    document.getElementById("loopPhaseBtn").addEventListener("click", () => {
+      const t = currentTech();
+      state.lockedPhase = Math.min(t.phases.length - 2, Math.floor(state.progress * (t.phases.length - 1)));
+      state.loopPhase = !state.loopPhase;
+      syncToggleButtons();
+    });
+    document.getElementById("mirrorBtn").addEventListener("click", () => { state.mirrored = !state.mirrored; syncToggleButtons(); });
+    document.getElementById("biomechBtn").addEventListener("click", () => { state.showBiomech = !state.showBiomech; syncToggleButtons(); });
+    document.getElementById("xrayBtn").addEventListener("click", () => { state.xrayPartner = !state.xrayPartner; syncToggleButtons(); });
+    document.getElementById("autoOrbitBtn").addEventListener("click", () => {
+      state.autoOrbit = !state.autoOrbit;
+      renderCameraRail();
+      syncToggleButtons();
+    });
+
+    document.getElementById("masteryToggleBtn").addEventListener("click", () => {
+      const id = currentTech().id;
+      if (masteredSet.has(id)) masteredSet.delete(id);
+      else masteredSet.add(id);
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify([...masteredSet])); } catch (_) {}
+      renderCoachPanel();
+      renderTechniqueList();
+    });
+
+    elSlider.addEventListener("input", () => {
+      state.progress = Number(elSlider.value) / 1000;
+      state.holdTimer = 0; state.returning = false; state.snapNextFrame = true;
+      updatePhaseUI();
+    });
+
+    window.addEventListener("keydown", e => {
+      if (e.target.tagName === "INPUT") return;
+      if (e.code === "Space") { e.preventDefault(); state.isPlaying = !state.isPlaying; syncToggleButtons(); }
+    });
+
+    // =========================================================================
+    // 7. MAIN 60/120 FPS RENDER LOOP
+    // =========================================================================
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.floor(window.innerWidth * dpr);
+      const h = Math.floor(window.innerHeight * dpr);
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+    }
+    window.addEventListener("resize", resizeCanvas);
+
+    let lastTime = performance.now();
+    let frameCount = 0;
+
+    function renderFrame(now) {
+      requestAnimationFrame(renderFrame);
+      if (!gl || !skinProg || !staticProg) return;
+
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      lastTime = now;
+      const timeSec = now * 0.001;
+
+      resizeCanvas();
+      gl.viewport(0, 0, canvas.width, canvas.height);
+
+      // 1. Advance playback timeline with natural finish hold & smooth organic reset (ZERO teleport!)
+      const tech = currentTech();
+      if (state.isPlaying && tech.phases.length > 1) {
+        const inc = (dt * state.speed) / tech.duration;
+        if (state.loopPhase) {
+          const seg = 1 / (tech.phases.length - 1);
+          const s = state.lockedPhase * seg;
+          const e = Math.min(1, s + seg);
+          state.progress += inc;
+          if (state.progress > e || state.progress < s) state.progress = s;
+        } else {
+          if (state.holdTimer > 0) {
+            state.holdTimer = Math.max(0, state.holdTimer - dt);
+            if (state.holdTimer === 0) state.returning = true;
+          } else if (state.returning) {
+            state.progress -= dt * 1.45 * Math.max(0.6, state.speed);
+            if (state.progress <= 0) {
+              state.progress = 0;
+              state.returning = false;
+            }
+          } else {
+            state.progress += inc;
+            if (state.progress >= 1.0) {
+              state.progress = 1.0;
+              state.holdTimer = 0.85; // Hold the locked submission/position cleanly for study
+            }
+          }
+        }
+        updatePhaseUI();
+      }
+
+      // 2. Smooth orbital camera interpolation
+      if (state.autoOrbit) state.cam.tAz += 22 * dt;
+      const sm = 1 - Math.exp(-10 * dt);
+      state.cam.az += (state.cam.tAz - state.cam.az) * sm;
+      state.cam.el += (state.cam.tEl - state.cam.el) * sm;
+      state.cam.dist += (state.cam.tDist - state.cam.dist) * sm;
+      state.cam.ty += (state.cam.tTy - state.cam.ty) * sm;
+
+      if (++frameCount % 6 === 0) {
+        const normAz = ((Math.round(state.cam.az) % 360) + 360) % 360;
+        document.getElementById("telemetryText").textContent = `AZ ${normAz}° · EL ${Math.round(state.cam.el)}°`;
+      }
+
+      const azR = state.cam.az * DEG, elR = state.cam.el * DEG;
+      const horiz = state.cam.dist * Math.cos(elR);
+      const eye = [
+        horiz * Math.sin(azR),
+        Math.max(0.10, state.cam.ty + state.cam.dist * Math.sin(elR)),
+        horiz * Math.cos(azR)
+      ];
+      const target = [0, state.cam.ty, 0];
+
+      const proj = M4.perspective(42, canvas.width / Math.max(1, canvas.height), 0.08, 30.0);
+      const view = M4.lookAt(eye, target, [0, 1, 0]);
+
+      // 3. Evaluate Biomechanical Realistic Human Motion (C1 Spline + Lead/Lag + Grip IK + Physics)
+      const [rawTori, rawUke] = sampleHumanMotion(tech, state.progress, timeSec, state.mirrored);
+      let toriP, ukeP;
+      if (state.snapNextFrame) {
+        toriP = rawTori; ukeP = rawUke;
+        state.snapNextFrame = false;
+      } else {
+        toriP = smoothPoseTemporal(state.smoothTori, rawTori, dt);
+        ukeP  = smoothPoseTemporal(state.smoothUke,  rawUke,  dt);
+      }
+      state.smoothTori = toriP;
+      state.smoothUke  = ukeP;
+
+      // 4. Compute 14-bone GPU skinning matrices & live contact shadows
+      const shadows = [];
+      const toriBones = computeBoneWorldMatrices(toriP, shadows);
+      const ukeBones  = computeBoneWorldMatrices(ukeP,  shadows);
+
+      const toriMesh = getAthleteMesh("tori", state.outfit, tech.belt);
+      const ukeMesh  = getAthleteMesh("uke",  state.outfit, "blue");
+
+      const shadowUniform = new Float32Array(24);
+      for (let i = 0; i < 6; i++) {
+        if (shadows[i]) {
+          shadowUniform[i * 4 + 0] = shadows[i][0];
+          shadowUniform[i * 4 + 1] = shadows[i][1];
+          shadowUniform[i * 4 + 2] = shadows[i][2];
+          shadowUniform[i * 4 + 3] = shadows[i][3];
+        }
+      }
+
+      // 5. Render Scene (Tatami Floor -> GPU-Skinned Realistic Human Athletes -> Biomechanics)
+      gl.clearColor(0.026, 0.033, 0.052, 1.0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+
+      // 5A. Studio Tatami Floor
+      gl.useProgram(staticProg);
+      gl.uniformMatrix4fv(US.uProj, false, proj);
+      gl.uniformMatrix4fv(US.uView, false, view);
+      gl.uniform3fv(US.uCamPos, eye);
+      gl.uniform1f(US.uTime, timeSec);
+      gl.uniform4fv(US.uShadows, shadowUniform);
+      drawStaticMesh(MESHES.floor, M4.ident(), [0.064, 0.075, 0.098], 1.0, 3);
+
+      // 5B. Realistic GPU-Skinned Human Athletes (Tori & Uke)
+      gl.useProgram(skinProg);
+      gl.uniformMatrix4fv(UK.uProj, false, proj);
+      gl.uniformMatrix4fv(UK.uView, false, view);
+      gl.uniform3fv(UK.uCamPos, eye);
+
+      const outfitIdx = state.outfit === "gi" ? 0 : 1;
+      drawSkinnedAthlete(toriMesh, toriBones, 1.0, 0, outfitIdx);
+
+      if (!state.xrayPartner) {
+        drawSkinnedAthlete(ukeMesh, ukeBones, 1.0, 1, outfitIdx);
+      } else {
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(false);
+        drawSkinnedAthlete(ukeMesh, ukeBones, 0.34, 1, outfitIdx);
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+      }
+
+      // 6. 3D Biomechanics Overlays (Glowing Grip Rings + Force Leverage Arrows)
+      if (state.showBiomech) {
+        const activeIdx = Math.min(tech.phases.length - 1, Math.round(state.progress * (tech.phases.length - 1)));
+        const ph = tech.phases[activeIdx];
+        const mx = state.mirrored ? -1 : 1;
+
+        gl.useProgram(staticProg);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+        for (const g of (ph.grips || [])) {
+          const pulse = 1.0 + 0.12 * Math.sin(timeSec * 4.5);
+          const m = M4.mul(
+            M4.translate(g[0] * mx, g[1], g[2]),
+            M4.mul(M4.rotY(timeSec * 1.4), M4.mul(M4.rotX(Math.PI * 0.25), M4.scale(0.064 * pulse, 0.064 * pulse, 0.064 * pulse)))
+          );
+          drawStaticMesh(MESHES.torus, m, [0.18, 0.88, 0.84], 0.90, 4);
+        }
+
+        for (const f of (ph.forces || [])) {
+          const dir = [f.d[0] * mx, f.d[1], f.d[2]];
+          const len = Math.hypot(dir[0], dir[1], dir[2]);
+          if (len < 0.02) continue;
+          const orig = [f.o[0] * mx, f.o[1], f.o[2]];
+          const align = M4.alignYTo(dir);
+
+          const mid = [orig[0] + dir[0] * 0.5, orig[1] + dir[1] * 0.5, orig[2] + dir[2] * 0.5];
+          const shaftM = M4.mul(M4.translate(mid[0], mid[1], mid[2]), M4.mul(align, M4.scale(0.014, len, 0.014)));
+          drawStaticMesh(MESHES.limb, shaftM, [1.0, 0.58, 0.20], 0.90, 4);
+
+          const tip = [orig[0] + dir[0], orig[1] + dir[1], orig[2] + dir[2]];
+          const coneM = M4.mul(M4.translate(tip[0], tip[1], tip[2]), M4.mul(align, M4.scale(0.034, 0.082, 0.034)));
+          drawStaticMesh(MESHES.cone, coneM, [1.0, 0.68, 0.26], 0.95, 4);
+        }
+
+        gl.disable(gl.BLEND);
+      }
+    }
+
+    // Boot
+    renderBeltFilters();
+    renderCameraRail();
+    selectTechnique(4); // Launch directly on Armbar from Closed Guard
+    setDrawerState();
+    setTimeout(() => { document.getElementById("orbitHint").style.opacity = "0"; }, 5500);
+    requestAnimationFrame(renderFrame);
+  })();
+  </script>
+</body>
+</html>
